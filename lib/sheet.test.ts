@@ -28,7 +28,7 @@ describe("csvCell", () => {
   });
   it("leaves numbers, booleans and blanks alone", () => {
     expect(csvCell(-12.5)).toBe("-12.5");
-    expect(csvCell(true)).toBe("yes");
+    expect(csvCell(true)).toBe("Yes");
     expect(csvCell(null)).toBe("");
   });
 });
@@ -45,13 +45,22 @@ describe("sheetCsv", () => {
 
   it("puts trips in date order with undated ones last", () => {
     const start = lines.indexOf("Trips") + 2;
-    expect(lines.slice(start, start + 3).map((l) => l.split(",")[0])).toEqual(["Paris", "Rome", "Certaldo"]);
+    expect(lines.slice(start, start + 3).map((l) => l.split(",")[2])).toEqual(["Paris", "Rome", "Certaldo"]);
   });
   it("names the trip a booking or to-do is filed under", () => {
-    expect(lines).toContain("Train,train,booked,Rome,2027-02-11,,08:10,09:45,Italo,29.9,ABC123,,,manual");
-    expect(lines).toContain("Visa,yes,,Rome,");
+    expect(lines).toContain("2027-02-11,,Train,08:10,Booked,Train,,Rome,Italo,29.9,09:45,ABC123,,App");
+    expect(lines).toContain(",,Visa,Rome,Done,");
   });
   it("starts with the plan and when it was read", () => {
-    expect(lines[0]).toBe("Winter 2027,From the trip app · updated 2026-12-02 15:00 UTC");
+    expect(lines[0]).toBe("Winter 2027,,Copied from the trip app 2026-12-02 15:00 UTC. Edits made here are overwritten.");
+  });
+  it("keeps dates in A and B, the name in C and the status in E for every block", () => {
+    const header = (first: string) => lines[lines.indexOf(first === "Start" ? "Trips" : first === "Date" ? "Bookings" : "To-dos") + 1].split(",");
+    for (const first of ["Start", "Date", "Due"]) {
+      const h = header(first);
+      expect(h[0]).toBe(first);
+      expect(h[4]).toBe("Status");
+    }
+    expect(lines).toContain("2027-02-11,2027-02-14,Rome,Italy,Idea,Weekend trip,,Yes,Planning sheet");
   });
 });
