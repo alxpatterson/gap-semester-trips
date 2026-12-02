@@ -4,14 +4,14 @@
  * to-dos, each with a title row and a header row.
  *
  * The blocks share a column layout so the tab can be formatted by column and keep its formatting
- * as rows come and go: A and B are dates, C is the name, D is the time (or a short detail),
- * E is the status, F the type and G the notes. The sheet's formatting depends on that, and its
+ * as rows come and go: A is the name, B and C are dates (start/end), D is the time (or a short
+ * detail), E is the status and I the notes. The sheet's formatting depends on that, and its
  * conditional formats find the title and header rows by the words in column A, so change
  * SECTION and the header labels only together with the sheet.
  *
  * Pure, like lib/ics.ts: the route at app/sheet/[token] does the reading.
  */
-import type { Booking, BookingStatus, BookingType, Task, Trip, TripKind, TripStatus } from "./types";
+import type { Booking, BookingStatus, BookingType, Task, Trip, TripStatus } from "./types";
 
 type Cell = string | number | boolean | null | undefined;
 
@@ -31,19 +31,22 @@ const row = (cells: Cell[]) => cells.map(csvCell).join(",");
 
 /** The words in column A that mark a block's title row and its header row. */
 export const SECTION = {
-  trips: { title: "Trips", first: "Start" },
-  bookings: { title: "Bookings", first: "Date" },
-  tasks: { title: "To-dos", first: "Due" },
+  trips: { title: "Trips", first: "Trip" },
+  bookings: { title: "Bookings", first: "Booking" },
+  tasks: { title: "To-dos", first: "Task" },
 } as const;
 
 const TRIP_STATUS: Record<TripStatus, string> = { idea: "Idea", planned: "Planned", booked: "Booked" };
-const TRIP_KIND: Record<TripKind, string> = { base: "Base", weekend: "Weekend trip", travel: "Travel", other: "Other" };
 const BOOKING_STATUS: Record<BookingStatus, string> = { todo: "To book", booked: "Booked", review: "Check" };
 const BOOKING_TYPE: Record<BookingType, string> = {
   stay: "Stay", flight: "Flight", train: "Train", bus: "Bus", car: "Car", boat: "Boat",
   food: "Food", activity: "Activity", other: "Other",
 };
 const SOURCE: Record<string, string> = { gmail: "Gmail", manual: "App", sheet: "Planning sheet" };
+/** Which of a trip's three booking columns a booking goes in; anything else stays in Bookings only. */
+const TRIP_COLUMN: Partial<Record<BookingType, 0 | 1 | 2>> = {
+  flight: 0, train: 0, bus: 0, car: 0, boat: 0, stay: 1, food: 2, activity: 2,
+};
 const label = (map: Record<string, string>, v: string) => map[v] ?? v;
 
 /** Undated rows last; otherwise by date, then title, so the sheet doesn't reshuffle between reads. */
@@ -68,39 +71,56 @@ export function sheetCsv(input: {
 
   lines.push(row([input.planName, null, `Copied from the trip app ${input.updatedAt}. Edits made here are overwritten.`]));
 
+  // A trip's bookings by column, in date order, each marked if it isn't booked yet.
+  const filed = new Map<string, string[][]>();
+  for (const b of byDate(input.bookings, (b) => b.date, (b) => b.title)) {
+    const col = TRIP_COLUMN[b.type];
+    if (!b.trip_id || col === undefined) continue;
+    const cols = filed.get(b.trip_id) ?? [[], [], []];
+    cols[col].push(b.status === "booked" ? b.title : `${b.title} (${label(BOOKING_STATUS, b.status).toLowerCase()})`);
+    filed.set(b.trip_id, cols);
+  }
+
   lines.push("");
   lines.push(row([SECTION.trips.title]));
-  lines.push(row([SECTION.trips.first, "End", "Trip", "Where", "Status", "Type", "Notes", "Schengen", "Added from"]));
-  for (const t of byDate(input.trips, (t) => t.start_date, (t) => t.title))
+  lines.push(
+    row([
+      SECTION.trips.first, "Start", "End", "Where", "Status", "Transportation", "Accommodation", "Food & events",
+      "Notes", "Schengen", "Added from",
+    ]),
+  );
+  for (const t of byDate(input.trips, (t) => t.start_date, (t) => t.title)) {
+    const [transport, stay, food] = (filed.get(t.id) ?? [[], [], []]).map((c) => c.join("\n"));
     lines.push(
       row([
-        t.start_date, t.end_date, t.title, t.place, label(TRIP_STATUS, t.status), label(TRIP_KIND, t.kind),
+        t.title, t.start_date, t.end_date, t.place, label(TRIP_STATUS, t.status), transport, stay, food,
         t.notes, t.schengen, label(SOURCE, t.source),
       ]),
     );
+  }
 
   lines.push("");
   lines.push(row([SECTION.bookings.title]));
   lines.push(
     row([
-      SECTION.bookings.first, "Ends", "Booking", "Time", "Status", "Type", "Notes", "Trip", "Provider", "Cost",
+      SECTION.bookings.first, "Date", "Ends", "Time", "Status", "Type", "Trip", "Provider", "Notes", "Cost",
       "Arrives", "Confirmation", "Link", "Added from",
     ]),
   );
   for (const b of byDate(input.bookings, (b) => b.date, (b) => b.title))
     lines.push(
       row([
-        b.date, b.end_date, b.title, b.time, label(BOOKING_STATUS, b.status), label(BOOKING_TYPE, b.type), b.notes,
-        trip(b.trip_id), b.provider, Number(b.cost) || 0, b.arrive_time ?? "", b.confirmation, b.link,
+        b.title, b.date, b.end_date, b.time, label(BOOKING_STATUS, b.status), label(BOOKING_TYPE, b.type),
+        trip(b.trip_id), b.provider, b.notes, Number(b.cost) || 0, b.arrive_time ?? "", b.confirmation, b.link,
         label(SOURCE, b.source),
       ]),
     );
 
   lines.push("");
   lines.push(row([SECTION.tasks.title]));
-  lines.push(row([SECTION.tasks.first, null, "Task", "Trip", "Status", "Assignee"]));
+  lines.push(row([SECTION.tasks.first, "Due", null, "Trip", "Status", "Assignee"]));
   for (const t of byDate(input.tasks, (t) => t.due, (t) => t.title))
-    lines.push(row([t.due, null, t.title, trip(t.trip_id), t.done ? "Done" : "To do", t.assignee ?? ""]));
+    lines.push(row([t.title, t.due, null, trip(t.trip_id), t.done ? "Done" : "To do", t.assignee ?? ""]));
 
   return lines.join("\r\n") + "\r\n";
 }
