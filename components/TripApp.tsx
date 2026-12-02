@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
-import { canEditPlan, fmtRange, initialAnchor, localToday, money, MONTHS, planRange, type CalView } from "@/lib/logic";
-import { countryVisits } from "@/lib/places";
+import { canEditPlan, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView, type SheetColumn } from "@/lib/logic";
+import { countryVisits, schengenOf } from "@/lib/places";
 import type { Booking, BookingPerson, Category, CountryMark, Expense, MarkKind, Member, MemberRole, Plan, PlanKind, Profile, SyncStatus, Task, Trip, TripNote } from "@/lib/types";
 import { nameOf } from "@/lib/split";
 import BudgetPanel, { BudgetChip } from "./BudgetPanel";
@@ -16,6 +16,7 @@ import { BookingDetail, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
 import InstallHint from "./InstallHint";
 import MapTab from "./MapTab";
+import { PlanSheet, type TripPatch } from "./PlanSheet";
 import { Onboarding, RecoveryScreen, SetPassword, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
 import { Sheet, useToast } from "./ui";
@@ -383,6 +384,57 @@ function PlanView({
     if (!done) return;
     if (data.start_date) setAnchor(data.start_date);
     setView(id ? { kind: "trip", id } : null);
+  };
+
+  // ---------- The Home sheet: a cell at a time, no sheet opened ----------
+  // A new Where also sets Schengen when a country can be read from it, so a trip typed in here
+  // never counts the wrong way toward the 90 days; with none, the flag is left as it was.
+  const patchTrip = (id: string, patch: TripPatch) => {
+    const t = trips.find((x) => x.id === id);
+    const schengen = patch.place !== undefined && t ? schengenOf({ place: patch.place, title: patch.title ?? t.title }) : null;
+    const data = schengen === null ? patch : { ...patch, schengen };
+    return run(() => sb.from("trips").update(data).eq("plan_id", planId).eq("id", id), "Saved");
+  };
+
+  // Unknown place → counted as Schengen: overcounting warns early, undercounting doesn't warn at all.
+  const addSheetTrip = (t: TripPatch & { title: string }) =>
+    run(
+      () =>
+        sb.from("trips").insert({
+          plan_id: planId,
+          id: crypto.randomUUID(),
+          title: t.title,
+          kind: "weekend",
+          status: "idea",
+          start_date: t.start_date ?? null,
+          end_date: t.end_date ?? null,
+          place: t.place ?? "",
+          schengen: schengenOf({ place: t.place ?? "", title: t.title }) ?? true,
+          notes: "",
+        }),
+      "Trip added",
+    );
+
+  // One line of text becomes a booking on that trip, to book, dated with the trip.
+  const addSheetBooking = (trip: Trip, column: SheetColumn, text: string) => {
+    const type = guessBookingType(column, text);
+    const data: BookingInput = {
+      title: text,
+      type,
+      status: "todo",
+      trip_id: trip.id,
+      date: trip.start_date,
+      end_date: type === "stay" ? trip.end_date : null,
+      time: "",
+      arrive_time: "",
+      provider: "",
+      cost: 0,
+      confirmation: "",
+      link: "",
+      notes: "",
+      counts_in_budget: true,
+    };
+    return run(() => sb.from("bookings").insert({ ...data, plan_id: planId, id: crypto.randomUUID() }), "Booking added");
   };
 
   const saveBooking = async (data: BookingInput, id?: string) => {
@@ -826,6 +878,18 @@ function PlanView({
           onTrip={(id) => setView({ kind: "trip", id })}
           onBooking={(id) => setView({ kind: "booking", id })}
           onPickDays={canEdit ? (start, end) => setView({ kind: "day-pick", start, end }) : undefined}
+        />
+        <PlanSheet
+          trips={allTrips}
+          bookings={bookings}
+          today={today}
+          canEdit={canEdit}
+          readOnly={(id) => !!sharedIn[id]}
+          onPatch={patchTrip}
+          onAddTrip={addSheetTrip}
+          onAddBooking={addSheetBooking}
+          onTrip={(id) => setView({ kind: "trip", id })}
+          onBooking={(id) => setView({ kind: "booking", id })}
         />
         <section className="home-grid">
           <div className="side">

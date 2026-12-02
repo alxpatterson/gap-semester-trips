@@ -21,6 +21,33 @@ export const BOOKING_TYPES: Record<BookingType, string> = {
 };
 /** The types that go somewhere: they get an arrival time and count as a journey. */
 export const JOURNEY_TYPES: BookingType[] = ["flight", "train", "bus", "car", "boat"];
+
+/** The three booking columns of the Home sheet, in the order the planning spreadsheet used. */
+export type SheetColumn = "transport" | "stay" | "food";
+export const SHEET_COLUMNS: Record<SheetColumn, { label: string; types: BookingType[] }> = {
+  transport: { label: "Transportation", types: JOURNEY_TYPES },
+  stay: { label: "Accommodation", types: ["stay"] },
+  food: { label: "Food & events", types: ["food", "activity"] },
+};
+
+/**
+ * The booking type for something typed into one of the Home sheet's booking columns. Words decide
+ * between the types a column allows; with none, a journey is a flight and the rest an activity.
+ */
+export function guessBookingType(column: SheetColumn, text: string): BookingType {
+  const t = ` ${text.toLowerCase()} `;
+  const has = (...w: string[]) => w.some((x) => t.includes(x));
+  if (column === "stay") return "stay";
+  if (column === "food")
+    return has("dinner", "lunch", "breakfast", "brunch", "restaurant", "trattoria", "osteria", "café", "cafe", "bar ", "food", "tasting", "aperitivo", "pizza")
+      ? "food"
+      : "activity";
+  if (has("train", "italo", "trenitalia", "eurostar", "frecciarossa", "rail")) return "train";
+  if (has("bus ", "flixbus", "coach")) return "bus";
+  if (has("ferry", "boat")) return "boat";
+  if (has("car ", "rental car", "hire car", "drive")) return "car";
+  return "flight";
+}
 export const CATEGORIES: [Exclude<Category, "other">, string][] = [
   ["stays", "Stays"],
   ["transport", "Transport"],

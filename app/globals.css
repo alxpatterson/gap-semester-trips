@@ -605,3 +605,47 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .ctx-menu button { border: 0; background: transparent; text-align: left; padding: 9px 11px; border-radius: var(--r-sm); font-size: 14px; color: var(--ink); }
 .ctx-menu button:hover, .ctx-menu button:focus-visible { background: var(--soft); }
 .cell, .wdow, .wplace, .wcell { cursor: pointer; }
+
+/* ---------- Home sheet: trips as rows you type into, like the planning spreadsheet ---------- */
+.psheet-panel { padding: 18px 0 8px; }
+.psheet-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 0 22px 10px; }
+.psheet-head h3 { margin: 0; }
+.psheet-head .hint { font-size: 12.5px; color: var(--ink); }
+.psheet-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.psheet { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; min-width: 1290px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.psheet th { text-align: left; font-size: 12.5px; font-weight: 700; padding: 6px 8px; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+.psheet td { padding: 3px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.psheet th:first-child, .psheet td:first-child { padding-left: 22px; }
+.psheet th:last-child, .psheet td:last-child { padding-right: 22px; }
+.psheet tr.past { opacity: .55; }
+.psheet input, .psheet select { font: inherit; font-size: 16px; color: var(--ink); background: transparent; border: 1px solid transparent; border-radius: var(--r-sm); padding: 5px 6px; width: 100%; min-width: 0; }
+.psheet input:hover { border-color: var(--line); }
+.psheet input:focus, .psheet select:focus { outline: 2px solid var(--link); outline-offset: -1px; border-color: transparent; background: var(--surface); }
+.psheet input::placeholder { color: var(--muted); }
+.psheet .ro { display: block; padding: 5px 6px; }
+.psheet .w-trip { width: 250px; } .psheet .w-dates { width: 300px; } .psheet .w-where { width: 180px; } .psheet .w-status { width: 120px; } .psheet .w-book { width: 220px; }
+/* The trip stays in view while the rest of the row scrolls sideways on a phone. */
+.psheet .c-trip { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.psheet .tcell { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; align-items: center; gap: 6px; min-height: 36px; }
+.psheet .tcell .sw { align-self: stretch; border-radius: 1px; background: var(--kc, transparent); }
+.psheet .tcell input, .psheet .tcell .ro { font-weight: 700; }
+.psheet .open { border: 0; background: transparent; color: var(--ink); font-size: 18px; line-height: 1; padding: 4px 6px; border-radius: var(--r-sm); }
+.psheet .open:hover { background: var(--soft); }
+.psheet .dates { display: flex; align-items: center; gap: 2px; }
+.psheet .dates input { width: 50%; min-width: 0; }
+.psheet .bad { display: block; font-size: 12px; color: var(--alert); padding: 0 6px; }
+.psheet select.pill { font-size: 13px; font-weight: 700; border: 0; padding: 4px 6px; width: auto; cursor: pointer; }
+.psheet td.c-book { font-size: 13.5px; }
+.psheet .bk { display: block; max-width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); padding: 3px 6px; border-radius: var(--r-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psheet .bk:hover { background: var(--soft); }
+.psheet .bk::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
+.psheet .bk.booked::before { background: var(--good); }
+.psheet .add { font-size: 16px; }
+.psheet tr.new td { border-bottom: 0; }
+.psheet tr.new .tcell input { font-weight: 400; }
+.psheet td.hint { font-size: 12.5px; color: var(--muted); padding-left: 10px; }
+@media (max-width: 600px) {
+  .psheet .w-trip { width: 170px; }
+  .psheet th:first-child, .psheet td:first-child { padding-left: 14px; }
+  .psheet-head { padding: 0 14px 10px; }
+}

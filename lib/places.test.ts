@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countriesIn, countriesOfTrip, countryVisits, goalProgress, knownPlaces, normalize, tripStatus, visitLabel } from "./places";
+import { countriesIn, countriesOfTrip, schengenOf, countryVisits, goalProgress, knownPlaces, normalize, tripStatus, visitLabel } from "./places";
 import { COUNTRIES, MAP_HEIGHT, MAP_WIDTH, projectLonLat } from "./countries";
 import type { CountryMark, MarkKind, Trip } from "./types";
 
@@ -59,6 +59,15 @@ describe("reading a place", () => {
   });
   it("normalizes to plain words", () => {
     expect(normalize("  Côte d'Azur! ")).toBe("cote d azur");
+  });
+});
+
+describe("schengenOf", () => {
+  it("reads Schengen from where a trip is, and admits when it can't", () => {
+    expect(schengenOf({ place: "Barcelona", title: "" })).toBe(true);
+    expect(schengenOf({ place: "Scotland", title: "" })).toBe(false);
+    expect(schengenOf({ place: "Germany, Turkey", title: "" })).toBe(true);
+    expect(schengenOf({ place: "", title: "Somewhere fun" })).toBe(null);
   });
 });
 

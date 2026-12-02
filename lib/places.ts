@@ -298,6 +298,27 @@ export function countriesOfTrip(trip: Pick<Trip, "place" | "title">): string[] {
   return fromPlace.length ? fromPlace : countriesIn(trip.title ?? "");
 }
 
+/**
+ * The Schengen area's members (ISO 3166-1 alpha-3), including Bulgaria and Romania since 2025.
+ * Monaco, San Marino and the Vatican have no border checks with their neighbours, so a day there
+ * counts the same.
+ */
+export const SCHENGEN = new Set([
+  "AUT", "BEL", "BGR", "HRV", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "ISL", "ITA", "LVA",
+  "LIE", "LTU", "LUX", "MLT", "NLD", "NOR", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE", "CHE",
+  "MCO", "SMR", "VAT",
+]);
+
+/**
+ * Whether a trip is in the Schengen area, read from where it is; null when no country can be read.
+ * Any Schengen country is enough: a trip through Germany and Turkey still spends Schengen days, and
+ * counting them is the safe side of the 90-day rule.
+ */
+export function schengenOf(trip: Pick<Trip, "place" | "title">): boolean | null {
+  const cs = countriesOfTrip(trip);
+  return cs.length ? cs.some((c) => SCHENGEN.has(c)) : null;
+}
+
 // ---------- What the map draws ----------
 
 /** How a country reads on the map, strongest first: somewhere you are, were, are going, or might. */

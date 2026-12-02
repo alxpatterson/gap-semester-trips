@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  guessBookingType,
   daySchedule,
   bookingsOn,
   bookingWhen,
@@ -35,6 +36,20 @@ const trip = (start: string, end: string, schengen: boolean, kind: "base" | "wee
   end_date: end,
   schengen,
   kind,
+});
+
+describe("guessBookingType", () => {
+  it("reads the kind of journey from the words", () => {
+    expect(guessBookingType("transport", "Italo to Rome")).toBe("train");
+    expect(guessBookingType("transport", "Flixbus to Siena")).toBe("bus");
+    expect(guessBookingType("transport", "Ferry to Capri")).toBe("boat");
+    expect(guessBookingType("transport", "Ryanair FLR → BCN")).toBe("flight");
+  });
+  it("keeps every column to the types it allows", () => {
+    expect(guessBookingType("stay", "train station hostel")).toBe("stay");
+    expect(guessBookingType("food", "Dinner at Da Enzo")).toBe("food");
+    expect(guessBookingType("food", "Vatican tour")).toBe("activity");
+  });
 });
 
 describe("schengenDays", () => {
