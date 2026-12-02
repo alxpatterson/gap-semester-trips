@@ -76,7 +76,7 @@ describe("sheetCsv", () => {
       updatedAt: "now",
     });
     expect(rich.split("\r\n")).toContain(
-      'Rome,2027-02-11,2027-02-14,Italy,Idea,Train,Hotel Roma (to book),"Vatican tour\nDinner",,Yes,Planning sheet',
+      'Rome,2027-02-11,2027-02-14,Italy,Idea,Train,Hotel Roma (to book),Vatican tour · Dinner,,Yes,Planning sheet',
     );
   });
 });

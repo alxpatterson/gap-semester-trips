@@ -90,7 +90,8 @@ export function sheetCsv(input: {
     ]),
   );
   for (const t of byDate(input.trips, (t) => t.start_date, (t) => t.title)) {
-    const [transport, stay, food] = (filed.get(t.id) ?? [[], [], []]).map((c) => c.join("\n"));
+    // One line each: the tab gives every row the same height, so a second line would be cut off.
+    const [transport, stay, food] = (filed.get(t.id) ?? [[], [], []]).map((c) => c.join(" · "));
     lines.push(
       row([
         t.title, t.start_date, t.end_date, t.place, label(TRIP_STATUS, t.status), transport, stay, food,
