@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, sheetCsv } from "./sheet";
+import { csvCell, dateRange, sheetCsv } from "./sheet";
 import type { Booking, Task, Trip } from "./types";
 
 const trip = (over: Partial<Trip>): Trip => ({
@@ -33,6 +33,15 @@ describe("csvCell", () => {
   });
 });
 
+describe("dateRange", () => {
+  it("writes month/day without leading zeros, and one day once", () => {
+    expect(dateRange("2026-12-31", "2027-01-02")).toBe("12/31 – 1/2");
+    expect(dateRange("2027-01-05", "2027-01-05")).toBe("1/5");
+    expect(dateRange("2027-01-05", null)).toBe("1/5");
+    expect(dateRange(null, "2027-01-05")).toBe("");
+  });
+});
+
 describe("sheetCsv", () => {
   const csv = sheetCsv({
     planName: "Winter 2027",
@@ -48,17 +57,18 @@ describe("sheetCsv", () => {
     expect(lines.slice(start, start + 3).map((l) => l.split(",")[0])).toEqual(["Paris", "Rome", "Certaldo"]);
   });
   it("names the trip a booking or to-do is filed under", () => {
-    expect(lines).toContain("Train,2027-02-11,,08:10,Booked,Train,Rome,Italo,,29.9,09:45,ABC123,,App");
-    expect(lines).toContain("Visa,,,Rome,Done,");
+    expect(lines).toContain("Train,2/11,08:10,Booked,Train,Rome,Italo,,29.9,09:45,ABC123,,App");
+    expect(lines).toContain("Visa,,Rome,Done,");
   });
   it("starts with the plan and when it was read", () => {
     expect(lines[0]).toBe("Winter 2027,,Copied from the trip app 2026-12-02 15:00 UTC. Edits made here are overwritten.");
   });
-  it("keeps the name in A, dates in B and C and the status in E for every block", () => {
+  it("keeps the name in A, the dates in B and the status in D for every block", () => {
     for (const [title, first] of [["Trips", "Trip"], ["Bookings", "Booking"], ["To-dos", "Task"]]) {
       const h = lines[lines.indexOf(title) + 1].split(",");
       expect(h[0]).toBe(first);
-      expect(h[4]).toBe("Status");
+      expect(h[1]).toMatch(/^(Dates|Due)$/);
+      expect(h[3]).toBe("Status");
     }
   });
   it("lists a trip's bookings under transport, accommodation and food & events", () => {
@@ -76,7 +86,7 @@ describe("sheetCsv", () => {
       updatedAt: "now",
     });
     expect(rich.split("\r\n")).toContain(
-      'Rome,2027-02-11,2027-02-14,Italy,Idea,Train,Hotel Roma (to book),Vatican tour · Dinner,,Yes,Planning sheet',
+      'Rome,2/11 – 2/14,Italy,Idea,Train,Hotel Roma (to book),Vatican tour · Dinner,,Yes,Planning sheet',
     );
   });
 });

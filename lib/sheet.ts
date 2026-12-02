@@ -4,8 +4,8 @@
  * to-dos, each with a title row and a header row.
  *
  * The blocks share a column layout so the tab can be formatted by column and keep its formatting
- * as rows come and go: A is the name, B and C are dates (start/end), D is the time (or a short
- * detail), E is the status and I the notes. The sheet's formatting depends on that, and its
+ * as rows come and go: A is the name, B the dates as text ("12/31 – 1/2"), C the place, time or
+ * trip, D the status and H the notes. The sheet's formatting depends on that, and its
  * conditional formats find the title and header rows by the words in column A, so change
  * SECTION and the header labels only together with the sheet.
  *
@@ -49,6 +49,13 @@ const TRIP_COLUMN: Partial<Record<BookingType, 0 | 1 | 2>> = {
 };
 const label = (map: Record<string, string>, v: string) => map[v] ?? v;
 
+/** "12/31", or "12/31 – 1/2" when it ends on another day. No year: the sheet is read for one season. */
+export function dateRange(start: string | null, end?: string | null): string {
+  const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+  if (!start) return "";
+  return end && end !== start ? `${md(start)} – ${md(end)}` : md(start);
+}
+
 /** Undated rows last; otherwise by date, then title, so the sheet doesn't reshuffle between reads. */
 function byDate<T>(items: T[], date: (x: T) => string | null, title: (x: T) => string) {
   return [...items].sort((a, b) => {
@@ -85,7 +92,7 @@ export function sheetCsv(input: {
   lines.push(row([SECTION.trips.title]));
   lines.push(
     row([
-      SECTION.trips.first, "Start", "End", "Where", "Status", "Transportation", "Accommodation", "Food & events",
+      SECTION.trips.first, "Dates", "Where", "Status", "Transportation", "Accommodation", "Food & events",
       "Notes", "Schengen", "Added from",
     ]),
   );
@@ -94,7 +101,7 @@ export function sheetCsv(input: {
     const [transport, stay, food] = (filed.get(t.id) ?? [[], [], []]).map((c) => c.join(" · "));
     lines.push(
       row([
-        t.title, t.start_date, t.end_date, t.place, label(TRIP_STATUS, t.status), transport, stay, food,
+        t.title, dateRange(t.start_date, t.end_date), t.place, label(TRIP_STATUS, t.status), transport, stay, food,
         t.notes, t.schengen, label(SOURCE, t.source),
       ]),
     );
@@ -104,14 +111,14 @@ export function sheetCsv(input: {
   lines.push(row([SECTION.bookings.title]));
   lines.push(
     row([
-      SECTION.bookings.first, "Date", "Ends", "Time", "Status", "Type", "Trip", "Provider", "Notes", "Cost",
+      SECTION.bookings.first, "Dates", "Time", "Status", "Type", "Trip", "Provider", "Notes", "Cost",
       "Arrives", "Confirmation", "Link", "Added from",
     ]),
   );
   for (const b of byDate(input.bookings, (b) => b.date, (b) => b.title))
     lines.push(
       row([
-        b.title, b.date, b.end_date, b.time, label(BOOKING_STATUS, b.status), label(BOOKING_TYPE, b.type),
+        b.title, dateRange(b.date, b.end_date), b.time, label(BOOKING_STATUS, b.status), label(BOOKING_TYPE, b.type),
         trip(b.trip_id), b.provider, b.notes, Number(b.cost) || 0, b.arrive_time ?? "", b.confirmation, b.link,
         label(SOURCE, b.source),
       ]),
@@ -119,9 +126,9 @@ export function sheetCsv(input: {
 
   lines.push("");
   lines.push(row([SECTION.tasks.title]));
-  lines.push(row([SECTION.tasks.first, "Due", null, "Trip", "Status", "Assignee"]));
+  lines.push(row([SECTION.tasks.first, "Due", "Trip", "Status", "Assignee"]));
   for (const t of byDate(input.tasks, (t) => t.due, (t) => t.title))
-    lines.push(row([t.title, t.due, null, trip(t.trip_id), t.done ? "Done" : "To do", t.assignee ?? ""]));
+    lines.push(row([t.title, dateRange(t.due), trip(t.trip_id), t.done ? "Done" : "To do", t.assignee ?? ""]));
 
   return lines.join("\r\n") + "\r\n";
 }
