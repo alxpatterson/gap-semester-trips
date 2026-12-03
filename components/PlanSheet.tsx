@@ -191,7 +191,6 @@ export function PlanSheet({
                 <tr key={t.id} className={!!tripEnd(t) && tripEnd(t)! < today && !editing ? "past" : ""}>
                   <td className={`c-trip k-${t.kind}`}>
                     <div className="tcell">
-                      <span className="sw" aria-hidden />
                       {on ? (
                         <input aria-label="Trip" className={dirty(t, "title") ? "dirty" : ""} value={d.title} maxLength={80} onChange={(e) => edit(t, "title", e.target.value)} />
                       ) : (
@@ -199,7 +198,6 @@ export function PlanSheet({
                           {t.title}
                         </button>
                       )}
-                      {!on && <span className="chev" aria-hidden>›</span>}
                     </div>
                   </td>
                   <td className="c-dates">
@@ -253,9 +251,7 @@ export function PlanSheet({
               <tr className="new">
                 <td className="c-trip">
                   <div className="tcell">
-                    <span className="sw" aria-hidden />
                     <input aria-label="New trip" placeholder="+ New trip" className={nt ? "dirty" : ""} value={newTrip.title} maxLength={80} onChange={(e) => setNewTrip({ ...newTrip, title: e.target.value })} />
-                    <span />
                   </div>
                 </td>
                 <td className="c-dates">

@@ -423,6 +423,8 @@ a { color: var(--link); }
 /* Sheet */
 .overlay { position: fixed; inset: 0; background: rgba(10, 14, 12, .45); z-index: 20; border: 0; }
 .sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(460px, 100%); background: var(--surface); z-index: 21; display: flex; flex-direction: column; box-shadow: -8px 0 30px rgba(0,0,0,.18); padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); padding-right: env(safe-area-inset-right, 0px); }
+.sheet.centered { inset: 0; margin: auto; width: min(520px, calc(100% - 32px)); height: fit-content; max-height: min(84dvh, 760px); border-radius: var(--r-lg); box-shadow: 0 18px 60px rgba(0,0,0,.28); padding: 0; overflow: hidden; }
+.sheet.centered .sheet-body { min-height: 0; }
 .sheet-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { font-family: var(--display); font-weight: 500; font-size: 20px; margin: 0 auto 0 0; min-width: 0; overflow-wrap: anywhere; }
 .x { border: 0; background: var(--soft); border-radius: var(--r-md); width: 32px; height: 32px; font-size: 18px; line-height: 1; }
@@ -468,6 +470,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 @media (prefers-reduced-motion: no-preference) {
   .sheet { animation: slide .18s ease-out; }
   @keyframes slide { from { transform: translateX(24px); opacity: .6; } }
+  .sheet.centered { animation: pop .16s ease-out; }
+  @keyframes pop { from { transform: scale(.96); opacity: .4; } }
 }
 
 /* Calendar "All" view: every month of the plan stacked, tighter than the single-month grid. */
@@ -628,9 +632,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet .w-trip { width: 25%; } .psheet .w-dates { width: 118px; } .psheet .w-where { width: 13%; } .psheet .w-status { width: 92px; } .psheet .w-book { width: auto; }
 /* The trip stays in view while the rest of the row scrolls sideways on a phone. */
 .psheet .c-trip { position: sticky; left: 0; z-index: 1; background: var(--surface); }
-.psheet .tcell { display: grid; grid-template-columns: 5px minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 30px; }
-.psheet .tcell .sw { align-self: stretch; border-radius: 1px; background: var(--kc, transparent); }
-.psheet .tcell input, .psheet .tcell .ro { font-weight: 700; }
+.psheet .tcell { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-height: 34px; }
+.psheet .tcell input, .psheet .tcell .ro { font-weight: 700; font-size: 15.5px; letter-spacing: -.01em; }
 .psheet .open { border: 0; background: transparent; color: var(--ink); font-size: 18px; line-height: 1; padding: 4px 6px; border-radius: var(--r-sm); }
 .psheet .open:hover { background: var(--soft); }
 .psheet .dates { display: flex; align-items: center; gap: 2px; }
@@ -652,9 +655,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet td.hint { font-size: 12.5px; color: var(--muted); padding-left: 10px; }
 /* Read-only until the pencil; then edits are held, marked, and confirmed together. */
 .psheet-head .pencil { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
-.psheet .ro.name { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-align: left; padding: 5px 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-sm); cursor: pointer; }
+.psheet .ro.name { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; font-size: 15.5px; text-align: left; padding: 5px 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-sm); cursor: pointer; }
 .psheet .ro.name:hover { background: var(--soft); }
-.psheet .chev { color: var(--ink); padding: 0 4px; }
 .psheet .ro { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .psheet-panel.editing .psheet input { border-color: var(--line); background: var(--surface); }
 .psheet-panel.editing .psheet input.dirty, .psheet-panel.editing .psheet select.dirty { background: color-mix(in srgb, var(--k-weekend) 30%, var(--surface)); border-color: color-mix(in srgb, var(--k-weekend) 80%, var(--ink) 10%); }

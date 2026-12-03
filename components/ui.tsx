@@ -10,11 +10,14 @@ export function Sheet({
   title,
   onClose,
   back,
+  centered,
   children,
 }: {
   title: string;
   onClose: () => void;
   back?: { label: string; go: () => void };
+  /** A dialog in the middle of the screen instead of a panel down the right. */
+  centered?: boolean;
   children: ReactNode;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -27,7 +30,7 @@ export function Sheet({
   return (
     <>
       <button className="overlay" aria-label="Close" onClick={onClose} tabIndex={-1} />
-      <aside className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <aside className={centered ? "sheet centered" : "sheet"} role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div className="sheet-head">
           {back && (
             <button className="back" aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} onClick={back.go}>

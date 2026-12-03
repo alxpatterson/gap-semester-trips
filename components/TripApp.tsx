@@ -22,9 +22,10 @@ import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripS
 import { Sheet, useToast } from "./ui";
 
 type View =
-  | { kind: "trip"; id: string }
+  // `mid` draws the sheet as a dialog in the middle of the screen: what the Home plan table opens.
+  | { kind: "trip"; id: string; mid?: boolean }
   // `back` is the trip a booking was opened from, so its sheet can offer a way back to it.
-  | { kind: "booking"; id: string; back?: string }
+  | { kind: "booking"; id: string; back?: string; mid?: boolean }
   | { kind: "trip-form"; trip?: Partial<Trip> }
   | { kind: "booking-form"; booking?: Partial<Booking>; back?: string }
   | { kind: "people" }
@@ -589,12 +590,12 @@ function PlanView({
     const elsewhere = trip ? undefined : social.sharedTrips.find((t) => t.id === view.id);
     if (trip)
       sheet = (
-        <Sheet title={trip.title} onClose={() => setView(null)}>
+        <Sheet title={trip.title} onClose={() => setView(null)} centered={view.mid}>
           <TripDetail
             trip={trip}
             bookings={bookings}
             canEdit={canEdit}
-            onOpenBooking={(id) => setView({ kind: "booking", id, back: trip.id })}
+            onOpenBooking={(id) => setView({ kind: "booking", id, back: trip.id, mid: view.mid })}
             onAddBooking={() => setView({ kind: "booking-form", booking: { trip_id: trip.id, date: trip.start_date }, back: trip.id })}
             onEdit={() => setView({ kind: "trip-form", trip })}
             onDelete={() => remove("trips", trip.id)}
@@ -642,7 +643,12 @@ function PlanView({
     const from = view.back ? allTrips.find((t) => t.id === view.back) : undefined;
     if (booking)
       sheet = (
-        <Sheet title={booking.title} onClose={() => setView(null)} back={from ? { label: from.title, go: () => setView({ kind: "trip", id: from.id }) } : undefined}>
+        <Sheet
+          title={booking.title}
+          onClose={() => setView(null)}
+          centered={view.mid}
+          back={from ? { label: from.title, go: () => setView({ kind: "trip", id: from.id, mid: view.mid }) } : undefined}
+        >
           <BookingDetail
             booking={booking}
             trip={trips.find((t) => t.id === booking.trip_id)}
@@ -908,8 +914,8 @@ function PlanView({
           saving={saving}
           readOnly={(id) => !!sharedIn[id]}
           onApply={applySheet}
-          onTrip={(id) => setView({ kind: "trip", id })}
-          onBooking={(id) => setView({ kind: "booking", id })}
+          onTrip={(id) => setView({ kind: "trip", id, mid: true })}
+          onBooking={(id) => setView({ kind: "booking", id, mid: true })}
         />
         <section className="home-grid">
           <div className="side">
