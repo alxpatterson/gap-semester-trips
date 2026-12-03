@@ -5,8 +5,8 @@
  *
  * It opens read-only: a trip or booking opens its sheet, and nothing can be changed by a stray tap.
  * The pencil switches to editing, where every cell can be typed into but nothing is saved yet —
- * changes are held here, marked, and counted. "Review changes" lists them in words, and only
- * "Confirm and save" writes them, all at once, through `onApply`. "Discard" drops the lot.
+ * changes are held here, marked, and counted. Only "Confirm" writes them, all at once, through
+ * `onApply`. "Discard" drops the lot.
  * Everything written is an ordinary trip or booking, so it shows on the calendar, map and Bookings.
  */
 import { useState, type KeyboardEvent } from "react";
@@ -49,7 +49,7 @@ function patchOf(t: Trip, d: Draft, range: PlanRange): { patch: TripPatch; error
 
 const dateText = (s: string | null, e: string | null) => (s ? `${fmtMonthDay(s)}${e && e !== s ? ` – ${fmtMonthDay(e)}` : ""}` : "no dates");
 
-/** One line per change, in words, for the review list. */
+/** One line per change, in words. */
 function describe(t: Trip, p: TripPatch): string[] {
   const out: string[] = [];
   const name = t.title;
@@ -90,7 +90,6 @@ export function PlanSheet({
   onBooking: (id: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [added, setAdded] = useState<(NewBooking & { key: number })[]>([]);
   const [newTrip, setNewTrip] = useState({ title: "", start: "", end: "", place: "" });
@@ -125,13 +124,11 @@ export function PlanSheet({
 
   const reset = () => {
     setEditing(false);
-    setReviewing(false);
     setDrafts({});
     setAdded([]);
     setNewTrip({ title: "", start: "", end: "", place: "" });
   };
   const edit = (t: Trip, k: keyof Draft, v: string) => {
-    setReviewing(false);
     setDrafts((ds) => ({ ...ds, [t.id]: { ...(ds[t.id] ?? draftOf(t)), [k]: v } }));
   };
   const confirm = async () => {
@@ -149,7 +146,7 @@ export function PlanSheet({
       <div className="psheet-head">
         <h3>Plan</h3>
         {editing ? (
-          <span className="hint">Editing. Nothing is saved until you review and confirm. Dates are month/day, like 1/14.</span>
+          <span className="hint">Editing. Nothing is saved until you confirm. Dates are month/day, like 1/14.</span>
         ) : (
           <span className="hint">Green dot booked, amber to book.</span>
         )}
@@ -243,7 +240,6 @@ export function PlanSheet({
                       pending={added.filter((b) => b.tripId === t.id && b.column === c)}
                       editable={on}
                       onAdd={(text) => {
-                        setReviewing(false);
                         setAdded((a) => [...a, { tripId: t.id, column: c, text, key: Date.now() + Math.random() }]);
                       }}
                       onUnadd={(key) => setAdded((a) => a.filter((b) => b.key !== key))}
@@ -287,40 +283,17 @@ export function PlanSheet({
 
       {editing && (
         <div className="psheet-bar" role="region" aria-label="Unsaved changes">
-          {reviewing && lines.length > 0 ? (
-            <>
-              <div className="review">
-                <strong>Save {lines.length === 1 ? "this change" : `these ${lines.length} changes`}?</strong>
-                <ul>
-                  {lines.map((l, i) => (
-                    <li key={i}>{l}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="acts">
-                <button className="btn" onClick={() => setReviewing(false)} disabled={saving}>
-                  Keep editing
-                </button>
-                <button className="btn primary" onClick={confirm} disabled={saving || blocked}>
-                  {saving ? "Saving…" : "Confirm and save"}
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <span className="count">
-                {blocked ? "Fix the marked cells first" : lines.length ? `${lines.length} unsaved ${lines.length === 1 ? "change" : "changes"}` : "No changes yet"}
-              </span>
-              <div className="acts">
-                <button className="btn" onClick={reset} disabled={saving}>
-                  {lines.length ? "Discard" : "Done"}
-                </button>
-                <button className="btn primary" onClick={() => setReviewing(true)} disabled={!lines.length || blocked}>
-                  Review changes
-                </button>
-              </div>
-            </>
-          )}
+          <span className="count" title={lines.join("\n")}>
+            {blocked ? "Fix the marked cells first" : lines.length ? `${lines.length} unsaved ${lines.length === 1 ? "change" : "changes"}` : "No changes yet"}
+          </span>
+          <div className="acts">
+            <button className="btn" onClick={reset} disabled={saving}>
+              {lines.length ? "Discard" : "Done"}
+            </button>
+            <button className="btn primary" onClick={confirm} disabled={saving || !lines.length || blocked}>
+              {saving ? "Saving…" : "Confirm"}
+            </button>
+          </div>
         </div>
       )}
     </section>

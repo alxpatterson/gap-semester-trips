@@ -665,9 +665,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet-bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 8px 12px 4px; padding: 10px 12px; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow); padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
 .psheet-bar .count { font-size: 13.5px; font-weight: 600; }
 .psheet-bar .acts { display: flex; gap: 8px; margin-left: auto; }
-.psheet-bar .review { flex: 1 1 320px; min-width: 0; font-size: 13.5px; }
-.psheet-bar .review ul { margin: 6px 0 0; padding-left: 18px; max-height: 180px; overflow-y: auto; }
-.psheet-bar .review li { margin: 2px 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   /* 16px stops iOS zooming into a cell when it's tapped. */
   .psheet input, .psheet select, .psheet .add { font-size: 16px; }
