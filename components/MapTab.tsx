@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType, type FormEvent, type KeyboardEvent as KeyEvent } from "react";
 import { fmtDate, fmtRange, money, tripEnd } from "@/lib/logic";
-import { countryName, goalProgress, MARK_LABELS, MARKS, VISIT_LABELS, visitLabel, type CountryVisit, type VisitStatus } from "@/lib/places";
+import { countryName, goalProgress, searchCountries, MARK_LABELS, MARKS, VISIT_LABELS, visitLabel, type CountryVisit, type VisitStatus } from "@/lib/places";
 import type { Booking, MarkKind, Trip } from "@/lib/types";
 import type { WorldMapProps } from "./WorldMap";
 import { BookingPill, TypeTile } from "./ui";
@@ -96,6 +96,7 @@ export default function MapTab({
   return (
     <section className="map-layout">
       <div className="panel map-panel">
+        <CountrySearch visits={visits} onPick={openFromList} />
         <div className="map-top">
           <div className="map-stats">
             <div className="stat">
@@ -506,6 +507,105 @@ function GoalBar({ been, goal, canEdit, onGoal }: { been: number; goal: number |
         <button className="btn ghost small" onClick={() => setEditing(true)}>
           Edit goal
         </button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The search box across the top of the map: type a country, or a city in one, and pick it to fly
+ * the map there and open its card — the same thing picking it from the list below does.
+ */
+function CountrySearch({ visits, onPick }: { visits: CountryVisit[]; onPick: (code: string) => void }) {
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const id = useId();
+  const hits = searchCountries(query);
+  const status = new Map(visits.map((v) => [v.code, v] as const));
+  const showing = open && query.trim().length > 0;
+
+  const choose = (code: string) => {
+    onPick(code);
+    setQuery("");
+    setOpen(false);
+    input.current?.blur();
+  };
+
+  const onKey = (e: KeyEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!hits.length) return;
+      setOpen(true);
+      setActive((a) => (a + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const hit = hits[Math.min(active, hits.length - 1)];
+      if (hit) choose(hit.code);
+    } else if (e.key === "Escape") {
+      // Don't let it reach the country card's own Escape handler as well.
+      e.stopPropagation();
+      if (query) setQuery("");
+      else input.current?.blur();
+    }
+  };
+
+  return (
+    <div className="map-search">
+      <svg className="map-search-icon" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="8.5" cy="8.5" r="5.5" />
+        <path d="M12.6 12.6 17 17" />
+      </svg>
+      <input
+        ref={input}
+        type="search"
+        placeholder="Search for a country or city"
+        aria-label="Search for a country"
+        role="combobox"
+        aria-expanded={showing}
+        aria-controls={id}
+        aria-autocomplete="list"
+        aria-activedescendant={showing && hits.length ? `${id}-${active}` : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKey}
+      />
+      {showing && (
+        <ul className="map-search-list" id={id} role="listbox">
+          {hits.length === 0 && <li className="map-search-none">No country matches “{query.trim()}”</li>}
+          {hits.map((h, i) => {
+            const v = status.get(h.code);
+            return (
+              <li
+                key={h.code}
+                id={`${id}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                className={i === active ? "on" : undefined}
+                // Mouse-down, not click: a click lands after the input's blur has closed the list.
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  choose(h.code);
+                }}
+                onMouseEnter={() => setActive(i)}
+              >
+                <span className={`sw v-${v?.status ?? "none"}`} />
+                <span className="t">{h.name}</span>
+                {h.via && <span className="via">{h.via}</span>}
+                {v && <span className="pill">{visitLabel(v)}</span>}
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

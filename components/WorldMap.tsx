@@ -15,7 +15,7 @@ import type { CountryVisit } from "@/lib/places";
  * On how fast it feels: the drawing itself runs at 60fps in a production build even on a
  * throttled phone, so nothing here tries to dodge React. What makes a map feel slow is the input
  * mapping — a wheel notch that barely zooms, a drag that stops dead, a button that teleports —
- * so that is what the wheel normalising, the flick and the tweens below are for.
+ * so that is what the wheel normalising, the flick, the zoom glide and the tweens below are for.
  */
 
 /** How far in the map goes: the whole world across, down to a country or two. */
@@ -55,6 +55,13 @@ const WHEEL_MAX_PX = 200;
 const FLICK_MIN = 0.25;
 /** How quickly a flick runs out: the time constant of the decay, in milliseconds. */
 const FLICK_DECAY = 170;
+/**
+ * Zooming glides rather than steps. Each wheel notch, button press or double tap moves a target,
+ * and the map eases toward it every frame, so a run of notches reads as one continuous zoom
+ * instead of a staircase of jumps. This is the time constant of that easing, in milliseconds:
+ * short enough that a trackpad pinch still feels attached to the fingers.
+ */
+const GLIDE_MS = 95;
 /** How long a tween to somewhere else on the map takes. */
 const TWEEN_MS = 420;
 /** Two taps closer together than this, and nearer than DOUBLE_SLOP, mean zoom in. */
@@ -169,9 +176,15 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
 
   // Anything still moving the map: a flick running out, or a tween on its way somewhere.
   const motion = useRef<number | null>(null);
+  /**
+   * A zoom in progress: the width it is heading for, and the point of the world that stays put
+   * under the cursor (or the middle of the map) while it gets there.
+   */
+  const glide = useRef<{ w: number; anchor: Point; f: Point } | null>(null);
   const stop = useCallback(() => {
     if (motion.current !== null) cancelAnimationFrame(motion.current);
     motion.current = null;
+    glide.current = null;
   }, []);
   useEffect(() => stop, [stop]);
 
@@ -212,22 +225,52 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
     if (c) flyTo(fitCountry(c, size.w / size.h));
   }, [focus, size, flyTo]);
 
-  /** Zoom about a point on screen, the anchor staying under it. */
+  /**
+   * Zoom about a point on screen, the anchor staying under it. The factor is applied to where the
+   * zoom is heading rather than to where the map is right now, so notches arriving faster than
+   * the map can follow add up instead of being lost, and the map then eases there continuously.
+   */
   const zoomAt = useCallback(
-    (factor: number, client: Point, animate = false) => {
+    (factor: number, client: Point) => {
       const el = boxRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const fx = (client.x - rect.left) / rect.width;
-      const fy = (client.y - rect.top) / rect.height;
+      const f = { x: (client.x - rect.left) / rect.width, y: (client.y - rect.top) / rect.height };
       const from = viewRef.current;
-      const w = zoomedWidth(from.w * factor);
-      const h = w / aspectRef.current;
-      const to = { x: from.x + fx * (from.w - w), y: from.y + fy * (from.h - h), w, h };
-      if (animate) flyTo(clampView(to, aspectRef.current), 260);
-      else move(to);
+      const running = glide.current;
+      // A flick or a tween still under way gives up to the zoom; a zoom already gliding keeps going.
+      if (!running) stop();
+      touched.current = true;
+      // Whatever is under the pointer now is what stays under it. Taking it from the map as drawn
+      // (not from the target) means moving the pointer mid-glide never makes the map jump.
+      const anchor = { x: from.x + f.x * from.w, y: from.y + f.y * from.h };
+      glide.current = { w: zoomedWidth((running?.w ?? from.w) * factor), anchor, f };
+      if (running) return;
+
+      let previous = performance.now();
+      const step = () => {
+        const g = glide.current;
+        if (!g) return;
+        const now = performance.now();
+        const dt = Math.min(now - previous, 48);
+        previous = now;
+        const v = viewRef.current;
+        // Ease the width geometrically, so zooming in and out feel the same speed.
+        const left = Math.log(g.w / v.w);
+        const done = Math.abs(left) < 0.002;
+        const w = done ? g.w : v.w * Math.exp(left * (1 - Math.exp(-dt / GLIDE_MS)));
+        const h = w / aspectRef.current;
+        const next = clampView({ x: g.anchor.x - g.f.x * w, y: g.anchor.y - g.f.y * h, w, h }, aspectRef.current);
+        viewRef.current = next;
+        setView(next);
+        if (done) {
+          glide.current = null;
+          motion.current = null;
+        } else motion.current = requestAnimationFrame(step);
+      };
+      motion.current = requestAnimationFrame(step);
     },
-    [flyTo, move],
+    [stop],
   );
 
   // ---------- Pan, pinch and flick ----------
@@ -328,7 +371,7 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       const before = lastTap.current;
       if (before && now - before.t < DOUBLE_MS && Math.hypot(lifted.x - before.x, lifted.y - before.y) < DOUBLE_SLOP) {
         lastTap.current = null;
-        zoomAt(1 / 2, lifted, true);
+        zoomAt(1 / 2, lifted);
         return;
       }
       lastTap.current = { t: now, x: lifted.x, y: lifted.y };
@@ -344,7 +387,6 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      stop();
       // deltaY arrives in pixels, lines or pages depending on the browser, and a trackpad pinch
       // comes through as a small delta with ctrl held.
       let px = e.deltaY * (WHEEL_UNIT[e.deltaMode] ?? 1);
@@ -354,14 +396,14 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [zoomAt, stop]);
+  }, [zoomAt]);
 
   /** The buttons and the arrow keys work from the middle of whatever is on screen. */
   const zoomBy = (factor: number) => {
     const el = boxRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    zoomAt(factor, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, true);
+    zoomAt(factor, { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
   };
 
   const NUDGE: Record<string, Point> = {

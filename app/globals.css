@@ -287,6 +287,23 @@ a { color: var(--link); }
 /* The map is the tab: full width, with the count above it and the countries listed underneath. */
 .map-layout { display: flex; flex-direction: column; gap: 20px; }
 .map-panel { padding: 16px; }
+/* Search across the top of the map: a country, or a city that finds its country. */
+.map-search { position: relative; margin: 0 0 12px; }
+.map-search input { width: 100%; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--ink); padding: 10px 12px 10px 38px; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.map-search input:focus { outline: 2px solid var(--link); outline-offset: -1px; }
+.map-search-icon { position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linecap: round; pointer-events: none; }
+.map-search-list { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 10; margin: 0; padding: 4px; list-style: none; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow); max-height: 320px; overflow-y: auto; }
+.map-search-list li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--r-sm); cursor: pointer; font-size: 14px; min-width: 0; }
+.map-search-list li.on { background: var(--soft); }
+.map-search-list .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-search-list .via { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.map-search-list .via::before { content: "via "; }
+.map-search-list .pill { margin-left: auto; flex: none; }
+.map-search-list .sw { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--map-land); }
+.map-search-list .sw.v-been, .map-search-list .sw.v-now { background: var(--k-base); }
+.map-search-list .sw.v-booked { background: var(--k-travel); }
+.map-search-list .sw.v-idea { background: repeating-linear-gradient(135deg, var(--k-weekend) 0 3px, var(--map-land) 3px 5px); }
+.map-search-list li.map-search-none { cursor: default; color: var(--muted); }
 /* Lead with the numbers, the way a travel map app does — how much of the world, not a legend. */
 .map-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 4px 6px 10px; }
 .map-stats { display: flex; flex-wrap: wrap; gap: 10px 30px; margin-right: auto; }
@@ -368,6 +385,10 @@ a { color: var(--link); }
    place the map without competing with it. The halo keeps both legible over any fill. */
 .wm-label { fill: var(--ink); font-family: var(--display); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
 .wm-label.faint { fill: var(--muted); font-weight: 600; }
+/* A name that has just found room fades in, so zooming doesn't make labels blink on. */
+.wm-label { animation: wm-label-in .22s ease-out; }
+@keyframes wm-label-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wm-label { animation: none; } }
 
 .wm-tools { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; }
 .wm-tools .btn { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(6px); box-shadow: var(--shadow-sm); }

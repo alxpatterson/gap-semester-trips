@@ -243,13 +243,19 @@ export function normalize(text: string) {
     .trim();
 }
 
+/** Each gazetteer key as it was written, accents and capitals intact, for showing in search. */
+const SHOWN = new Map<string, string>();
+
 /** Every name the gazetteer knows, longest first so "new jersey" beats "jersey". */
 const INDEX: Map<string, string> = (() => {
   const index = new Map<string, string>();
   // Countries first and cities after, so that a country's own name always wins a collision.
   const add = (name: string, code: string) => {
     const key = normalize(name);
-    if (key && !index.has(key)) index.set(key, code);
+    if (key && !index.has(key)) {
+      index.set(key, code);
+      SHOWN.set(key, name.trim());
+    }
   };
   for (const [code, list] of Object.entries(ALIASES)) for (const name of list.split(",")) add(name, code);
   for (const shape of COUNTRIES) add(shape.name, shape.code);
@@ -287,6 +293,34 @@ export function countriesIn(text: string, where = false): string[] {
     i += matched || 1;
   }
   return found;
+}
+
+export type CountryHit = { code: string; name: string; /** The city or other name it was found by, if not its own. */ via: string | null };
+
+/**
+ * Countries for the map's search box, as someone types. A country's own name matching from its
+ * start ranks first, then one of its words ("kingdom"), then another name for it or a city in it,
+ * so "flor" still finds Italy by way of Florence. One row per country, at its best match.
+ */
+export function searchCountries(query: string, limit = 8): CountryHit[] {
+  const q = normalize(query);
+  if (!q) return [];
+  const best = new Map<string, { rank: number; key: string }>();
+  for (const [key, code] of INDEX) {
+    const own = normalize(NAMES.get(code) ?? "") === key;
+    const at = key.startsWith(q) ? 0 : key.includes(" " + q) ? 1 : -1;
+    if (at < 0) continue;
+    // A single letter is too loose to go hunting through cities on.
+    if (!own && q.length < 2) continue;
+    const rank = (own ? 0 : 2) + at;
+    const had = best.get(code);
+    if (!had || rank < had.rank || (rank === had.rank && key.length < had.key.length)) best.set(code, { rank, key });
+  }
+  return [...best]
+    .map(([code, { rank, key }]) => ({ code, rank, name: NAMES.get(code) ?? code, via: rank >= 2 ? SHOWN.get(key) ?? key : null }))
+    .sort((a, b) => a.rank - b.rank || a.name.length - b.name.length || a.name.localeCompare(b.name))
+    .slice(0, limit)
+    .map(({ code, name, via }) => ({ code, name, via }));
 }
 
 /**

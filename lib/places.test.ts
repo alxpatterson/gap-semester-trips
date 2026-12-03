@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countriesIn, countriesOfTrip, schengenOf, countryVisits, goalProgress, knownPlaces, normalize, tripStatus, visitLabel } from "./places";
+import { countriesIn, countriesOfTrip, schengenOf, countryVisits, goalProgress, knownPlaces, normalize, searchCountries, tripStatus, visitLabel } from "./places";
 import { COUNTRIES, MAP_HEIGHT, MAP_WIDTH, projectLonLat } from "./countries";
 import type { CountryMark, MarkKind, Trip } from "./types";
 
@@ -262,5 +262,25 @@ describe("the outlines the map draws", () => {
     const rome = projectLonLat(12.5, 41.9);
     const italy = COUNTRIES.find((c) => c.code === "ITA")!;
     expect(Math.hypot(rome.x - italy.x, rome.y - italy.y)).toBeLessThan(120);
+  });
+});
+
+describe("searchCountries", () => {
+  it("puts a country's own name first", () => {
+    expect(searchCountries("ita")[0]).toEqual({ code: "ITA", name: "Italy", via: null });
+    expect(searchCountries("Fr")[0].code).toBe("FRA");
+  });
+  it("finds a country by one of its cities, and says which", () => {
+    const hit = searchCountries("florence").find((h) => h.code === "ITA");
+    expect(hit?.via?.toLowerCase()).toBe("florence");
+  });
+  it("lists each country once and ignores accents and case", () => {
+    const codes = searchCountries("united").map((h) => h.code);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(searchCountries("SPAIN")[0].code).toBe("ESP");
+    expect(searchCountries("cote d")[0]?.code).toBe("CIV");
+  });
+  it("returns nothing for an empty box", () => {
+    expect(searchCountries("  ")).toEqual([]);
   });
 });
