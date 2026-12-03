@@ -28,6 +28,7 @@ import {
   viewDays,
   viewRange,
   viewTitle,
+  tripBookingOrder,
 } from "./logic";
 import { normalizeBooking, processedIds, rowsOf, sharedTripFor, SyncError, updatableFields, type SharedTrip } from "./sync";
 import type { Task } from "./types";
@@ -423,5 +424,20 @@ describe("daySchedule", () => {
       ["b", 1, 2],
       ["c", 0, 1],
     ]);
+  });
+});
+
+describe("tripBookingOrder", () => {
+  const bk = (id: string, type: Booking["type"], date: string | null, time = "") => ({ id, type, date, time });
+  it("puts transport first, then stays, then the rest, each by date and time", () => {
+    const list = [
+      bk("dinner", "food", "2027-01-23", "20:00"),
+      bk("hotel", "stay", "2027-01-22"),
+      bk("home", "train", "2027-01-24", "18:00"),
+      bk("museum", "activity", "2027-01-23", "10:00"),
+      bk("out", "flight", "2027-01-22", "07:15"),
+      bk("later", "bus", null),
+    ];
+    expect(tripBookingOrder(list).map((b) => b.id)).toEqual(["out", "home", "later", "hotel", "museum", "dinner"]);
   });
 });

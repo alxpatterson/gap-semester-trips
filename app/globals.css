@@ -434,10 +434,6 @@ a { color: var(--link); }
 .sheet.centered .section-t { font-size: 15px; font-weight: 700; margin: 8px 0 -4px; }
 .sheet.centered .fine, .sheet.centered .sub, .sheet.centered .empty { font-size: 14.5px; }
 .sheet.centered .pill { font-size: 13.5px; padding: 4px 9px; }
-.sheet.centered .mini-bk { gap: 8px; }
-.sheet.centered .mini-bk button { grid-template-columns: 96px minmax(0, 1fr) auto; padding: 12px 14px; font-size: 16px; }
-.sheet.centered .mini-bk button:hover { background: var(--soft); }
-.sheet.centered .mini-bk .d { font-size: 15px; }
 .sheet.centered .btn { font-size: 15px; }
 @media (min-width: 820px) {
   .sheet.centered .facts { grid-template-columns: 130px minmax(0, 1fr) 130px minmax(0, 1fr); }
@@ -448,7 +444,6 @@ a { color: var(--link); }
   .sheet.centered .sheet-head h2 { font-size: 22px; }
   .sheet.centered .sheet-body { padding: 16px 16px 20px; }
   .sheet.centered .facts { grid-template-columns: 92px minmax(0, 1fr); }
-  .sheet.centered .mini-bk button { grid-template-columns: 58px minmax(0, 1fr) auto; gap: 8px; padding: 11px 12px; }
 }
 .sheet-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { font-family: var(--display); font-weight: 500; font-size: 20px; margin: 0 auto 0 0; min-width: 0; overflow-wrap: anywhere; }
@@ -469,10 +464,17 @@ a { color: var(--link); }
 .f .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .f .check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
 .f .check input { width: auto; }
-.mini-bk { display: flex; flex-direction: column; gap: 6px; }
-.mini-bk button { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--bg); border-radius: var(--r-md); padding: 8px 10px; }
-.mini-bk .d { font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums; }
-.mini-bk .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A trip's bookings: icon, what and when, status. */
+.trip-bk { display: flex; flex-direction: column; gap: 6px; }
+.trip-bk button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; text-align: left; border: 0; background: var(--soft); color: var(--ink); border-radius: var(--r-md); padding: 9px 12px 9px 9px; }
+.trip-bk button:hover { background: var(--line); }
+.trip-bk .n { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.trip-bk .ttl { font-weight: 600; overflow-wrap: anywhere; }
+.trip-bk .sub { color: var(--ink); font-size: 12.5px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sheet.centered .trip-bk { gap: 8px; }
+.sheet.centered .trip-bk button { padding: 10px 16px 10px 10px; gap: 14px; }
+.sheet.centered .trip-bk .ttl { font-size: 16.5px; }
+.sheet.centered .trip-bk .sub { font-size: 14.5px; }
 .people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .people li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md); overflow-wrap: anywhere; }
 .people .role { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--bg); color: var(--ink); font-size: 12.5px; padding: 3px 6px; flex: none; }

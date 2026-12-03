@@ -5,11 +5,11 @@
  * Thin views over lib/split.ts and lib/fx.ts; every write goes back through TripApp.
  */
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { BOOKING_TYPES, JOURNEY_TYPES, fmtDate, localToday, timeSpan } from "@/lib/logic";
+import { fmtDate, localToday } from "@/lib/logic";
 import { convert, currencyChoices, ratesStale, totalIn, type Rates } from "@/lib/fx";
 import { allTransfers, balances, cents, nameOf, payLink, shareOf, splitEvenly, splitProblem, type Transfer } from "@/lib/split";
 import type { Booking, BookingPerson, Expense, Member, Profile, Share, Trip, TripNote } from "@/lib/types";
-import { DeleteButton, TypeTile } from "./ui";
+import { DeleteButton } from "./ui";
 
 // ---------- Formatting ----------
 /** Money to the cent, for splits — the budget rounds to whole units, but "you owe €33.34" shouldn't. */
@@ -575,9 +575,6 @@ export function TripSocial({
   const [invite, setInvite] = useState("");
   const name = (e: string) => (same(e, me) ? "You" : nameOf(e, profiles));
 
-  const journeys = bookings
-    .filter((b) => b.trip_id === trip.id && JOURNEY_TYPES.includes(b.type))
-    .sort((a, b) => `${a.date ?? "9"} ${a.time}`.localeCompare(`${b.date ?? "9"} ${b.time}`));
   const tripNotes = notes.filter((n) => n.trip_id === trip.id).sort((a, b) => a.created_at.localeCompare(b.created_at));
   const tripCosts = expenses.filter((x) => x.trip_id === trip.id && x.kind === "expense");
   const byCur: Record<string, number> = {};
@@ -590,31 +587,6 @@ export function TripSocial({
 
   return (
     <>
-      {members.length > 1 && journeys.length > 0 && (
-        <>
-          <div className="section-t">Getting there</div>
-          <ul className="arrivals">
-            {journeys.map((b) => {
-              const who = people.filter((p) => p.booking_id === b.id).map((p) => name(p.email));
-              return (
-                <li key={b.id}>
-                  <button onClick={() => onOpenBooking(b.id)}>
-                    <TypeTile type={b.type} />
-                    <span className="n">
-                      <span className="ttl">{b.title}</span>
-                      <span className="sub">
-                        {[b.date ? fmtDate(b.date) : "", timeSpan(b), BOOKING_TYPES[b.type]].filter(Boolean).join(" · ")}
-                      </span>
-                      <span className="sub">{who.length ? who.join(", ") : "Nobody marked on it yet"}</span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-
       {(members.length > 1 || tripCosts.length > 0) && (
         <>
           <div className="section-t">Shared costs</div>

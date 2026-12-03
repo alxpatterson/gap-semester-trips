@@ -596,6 +596,14 @@ function PlanView({
             bookings={bookings}
             canEdit={canEdit}
             onOpenBooking={(id) => setView({ kind: "booking", id, back: trip.id, mid: view.mid })}
+            who={
+              social.on && social.members.length > 1
+                ? (id) =>
+                    social.people
+                      .filter((p) => p.booking_id === id)
+                      .map((p) => (p.email.toLowerCase() === me ? "You" : nameOf(p.email, social.profiles)))
+                : undefined
+            }
             onAddBooking={() => setView({ kind: "booking-form", booking: { trip_id: trip.id, date: trip.start_date }, back: trip.id })}
             onEdit={() => setView({ kind: "trip-form", trip })}
             onDelete={() => remove("trips", trip.id)}

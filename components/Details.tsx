@@ -1,8 +1,8 @@
 "use client";
 
-import { BOOKING_TYPES, bookingWhen, dayNum, fmtDate, fmtRange, KINDS, money, tripEnd } from "@/lib/logic";
+import { BOOKING_TYPES, bookingWhen, dayNum, fmtDate, fmtRange, KINDS, money, timeSpan, tripBookingOrder, tripEnd } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { AddToCalendar, BookingPill, CopyCode, DeleteButton } from "./ui";
+import { AddToCalendar, BookingPill, CopyCode, DeleteButton, TypeTile } from "./ui";
 
 export function TripDetail({
   trip,
@@ -13,6 +13,7 @@ export function TripDetail({
   onEdit,
   onDelete,
   external,
+  who,
 }: {
   trip: Trip;
   bookings: Booking[];
@@ -23,9 +24,11 @@ export function TripDetail({
   onDelete: () => void;
   /** Set when this is a shared trip from another plan, shown here on your own calendar. */
   external?: { name: string; onOpen: () => void };
+  /** On a trip shared with friends: who is on each booking, by name. */
+  who?: (bookingId: string) => string[];
 }) {
   const days = trip.start_date ? dayNum(tripEnd(trip)!) - dayNum(trip.start_date) + 1 : 0;
-  const list = bookings.filter((b) => b.trip_id === trip.id).sort((a, b) => (a.date || "9").localeCompare(b.date || "9"));
+  const list = tripBookingOrder(bookings.filter((b) => b.trip_id === trip.id));
   return (
     <>
       <dl className="facts">
@@ -61,16 +64,25 @@ export function TripDetail({
         </div>
       )}
       {!external && <div className="section-t">Bookings</div>}
-      {!external && <div className="mini-bk">
-        {list.length === 0 && <p className="empty" style={{ padding: "4px 0" }}>No bookings on this trip yet.</p>}
-        {list.map((b) => (
-          <button key={b.id} onClick={() => onOpenBooking(b.id)}>
-            <span className="d">{b.date ? fmtDate(b.date) : "—"}</span>
-            <span className="n">{b.title}</span>
-            <BookingPill status={b.status} />
-          </button>
-        ))}
-      </div>}
+      {!external && (
+        <div className="trip-bk">
+          {list.length === 0 && <p className="empty" style={{ padding: "4px 0" }}>No bookings on this trip yet.</p>}
+          {list.map((b) => {
+            const people = who?.(b.id);
+            return (
+              <button key={b.id} onClick={() => onOpenBooking(b.id)}>
+                <TypeTile type={b.type} />
+                <span className="n">
+                  <span className="ttl">{b.title}</span>
+                  <span className="sub">{[b.date ? fmtDate(b.date) : "No date", timeSpan(b), BOOKING_TYPES[b.type]].filter(Boolean).join(" · ")}</span>
+                  {people && <span className="sub">{people.length ? people.join(", ") : "Nobody marked on it yet"}</span>}
+                </span>
+                <BookingPill status={b.status} />
+              </button>
+            );
+          })}
+        </div>
+      )}
       {canEdit && !external && (
         <div className="row-actions">
           <button className="btn primary small" onClick={onAddBooking}>

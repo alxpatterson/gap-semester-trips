@@ -63,6 +63,16 @@ export function categoryOf(type: BookingType): Category {
   return "other";
 }
 
+/**
+ * A trip's bookings as its sheet lists them: getting there first, then where you sleep, then
+ * everything else, each group in date and time order (undated last).
+ */
+export function tripBookingOrder<B extends Pick<Booking, "type" | "date" | "time">>(list: B[]): B[] {
+  const rank = (b: B) => (categoryOf(b.type) === "transport" ? 0 : b.type === "stay" ? 1 : 2);
+  const when = (b: B) => `${b.date ?? "9"} ${(b.time ?? "").trim() || "99"}`;
+  return [...list].sort((a, b) => rank(a) - rank(b) || when(a).localeCompare(when(b)));
+}
+
 // ---------- Dates (all YYYY-MM-DD strings, compared as UTC day numbers) ----------
 export const dayNum = (d: string) =>
   Math.floor(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5);
