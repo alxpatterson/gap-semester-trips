@@ -188,7 +188,12 @@ export function PlanSheet({
               const d = drafts[t.id] ?? draftOf(t);
               const on = editable(t.id);
               return (
-                <tr key={t.id} className={!!tripEnd(t) && tripEnd(t)! < today && !editing ? "past" : ""}>
+                <tr
+                  key={t.id}
+                  className={`${!!tripEnd(t) && tripEnd(t)! < today && !editing ? "past" : ""} ${editing ? "" : "hoverable"}`}
+                  // Anywhere on the row opens the trip, except the bookings in it, which open themselves.
+                  onClick={editing ? undefined : (e) => !(e.target as HTMLElement).closest("button, a, input, select") && onTrip(t.id)}
+                >
                   <td className={`c-trip k-${t.kind}`}>
                     <div className="tcell">
                       {on ? (
