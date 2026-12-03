@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  fmtMonthDay,
+  parseMonthDay,
   guessBookingType,
   daySchedule,
   bookingsOn,
@@ -36,6 +38,30 @@ const trip = (start: string, end: string, schengen: boolean, kind: "base" | "wee
   end_date: end,
   schengen,
   kind,
+});
+
+describe("month/day dates", () => {
+  const range = { start: "2026-12-01", end: "2027-06-30" };
+  it("takes the year from the plan, across New Year", () => {
+    expect(parseMonthDay("12/31", range)).toBe("2026-12-31");
+    expect(parseMonthDay("1/14", range)).toBe("2027-01-14");
+    expect(parseMonthDay("01-14", range)).toBe("2027-01-14");
+    expect(parseMonthDay("5.28", range)).toBe("2027-05-28");
+  });
+  it("lets a typed year win, and clears or refuses the rest", () => {
+    expect(parseMonthDay("1/14/28", range)).toBe("2028-01-14");
+    expect(parseMonthDay("", range)).toBe(null);
+    expect(parseMonthDay("2/30", range)).toBe("invalid");
+    expect(parseMonthDay("next week", range)).toBe("invalid");
+  });
+  it("outside the plan, picks the nearest year", () => {
+    expect(parseMonthDay("8/10", range)).toBe("2027-08-10");
+    expect(parseMonthDay("11/20", range)).toBe("2026-11-20");
+  });
+  it("writes month/day without the year", () => {
+    expect(fmtMonthDay("2027-01-05")).toBe("1/5");
+    expect(fmtMonthDay(null)).toBe("");
+  });
 });
 
 describe("guessBookingType", () => {

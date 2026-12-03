@@ -144,6 +144,35 @@ export function planRange(plan: { start_date?: string | null; end_date?: string 
 }
 
 export const addDays = (d: string, n: number) => fromDayNum(dayNum(d) + n);
+
+/** "1/14" for 2027-01-14: the year is left to the plan around it. */
+export const fmtMonthDay = (d: string | null | undefined) => (d ? `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}` : "");
+
+/**
+ * A date typed as month/day ("1/14", "01-14", "1.14"), with the year taken from the plan: the one
+ * that puts the day inside the plan's range, or failing that the nearest to it. A typed year
+ * ("1/14/27", "1/14/2027") wins. "" is no date (null); anything unreadable is "invalid".
+ */
+export function parseMonthDay(text: string, range: PlanRange): string | null | "invalid" {
+  const t = text.trim();
+  if (!t) return null;
+  const m = t.match(/^(\d{1,2})\s*[/.\-]\s*(\d{1,2})(?:\s*[/.\-]\s*(\d{2}|\d{4}))?$/);
+  if (!m) return "invalid";
+  const [mo, da] = [Number(m[1]), Number(m[2])];
+  const iso = (y: number) => {
+    const d = new Date(Date.UTC(y, mo - 1, da));
+    return d.getUTCMonth() === mo - 1 && d.getUTCDate() === da ? d.toISOString().slice(0, 10) : null;
+  };
+  if (mo < 1 || mo > 12 || da < 1 || da > 31) return "invalid";
+  if (m[3]) return iso(m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])) ?? "invalid";
+  const y0 = Number(range.start.slice(0, 4));
+  const options = [y0 - 1, y0, y0 + 1, Number(range.end.slice(0, 4)), Number(range.end.slice(0, 4)) + 1]
+    .map(iso)
+    .filter((d): d is string => !!d);
+  if (!options.length) return "invalid";
+  const off = (d: string) => (d < range.start ? dayNum(range.start) - dayNum(d) : d > range.end ? dayNum(d) - dayNum(range.end) : 0);
+  return options.sort((a, b) => off(a) - off(b) || a.localeCompare(b))[0];
+}
 /** Monday = 0, Sunday = 6 — the order the grid and the week view use. */
 export const weekday = (d: string) => (new Date(dayNum(d) * 864e5).getUTCDay() + 6) % 7;
 export const startOfWeek = (d: string) => addDays(d, -weekday(d));

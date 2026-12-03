@@ -883,6 +883,7 @@ function PlanView({
           trips={allTrips}
           bookings={bookings}
           today={today}
+          range={range}
           canEdit={canEdit}
           readOnly={(id) => !!sharedIn[id]}
           onPatch={patchTrip}

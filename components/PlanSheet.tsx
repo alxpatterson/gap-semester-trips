@@ -7,7 +7,7 @@
  * is an ordinary trip or booking, so it shows on the calendar, the map and Bookings like any other.
  */
 import { useState, type KeyboardEvent } from "react";
-import { fmtRange, SHEET_COLUMNS, tripEnd, type SheetColumn } from "@/lib/logic";
+import { fmtMonthDay, parseMonthDay, SHEET_COLUMNS, tripEnd, type PlanRange, type SheetColumn } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
 
 export type TripPatch = Partial<Pick<Trip, "title" | "start_date" | "end_date" | "place" | "status">>;
@@ -25,6 +25,7 @@ export function PlanSheet({
   trips,
   bookings,
   today,
+  range,
   canEdit,
   readOnly,
   onPatch,
@@ -36,6 +37,8 @@ export function PlanSheet({
   trips: Trip[];
   bookings: Booking[];
   today: string;
+  /** The plan's dates, which give a typed "1/14" its year. */
+  range: PlanRange;
   canEdit: boolean;
   /** Trips that live in another plan (shared ones): shown, but edited from their own plan. */
   readOnly: (id: string) => boolean;
@@ -50,7 +53,7 @@ export function PlanSheet({
     <section className="panel psheet-panel">
       <div className="psheet-head">
         <h3>Plan</h3>
-        {canEdit && <span className="hint">Type in any cell; it saves when you leave it. The last row adds a trip. A green dot is booked, amber still to book.</span>}
+        {canEdit && <span className="hint">Type in any cell to change it. Dates are month/day, like 1/14. Green dot booked, amber to book.</span>}
       </div>
       <div className="psheet-scroll">
         <table className="psheet">
@@ -81,6 +84,7 @@ export function PlanSheet({
                 trip={t}
                 bookings={bookings.filter((b) => b.trip_id === t.id)}
                 past={!!tripEnd(t) && tripEnd(t)! < today}
+                range={range}
                 editable={canEdit && !readOnly(t.id)}
                 onPatch={onPatch}
                 onAddBooking={onAddBooking}
@@ -88,7 +92,7 @@ export function PlanSheet({
                 onBooking={onBooking}
               />
             ))}
-            {canEdit && <NewRow onAdd={onAddTrip} />}
+            {canEdit && <NewRow range={range} onAdd={onAddTrip} />}
             {!canEdit && rows.length === 0 && (
               <tr>
                 <td colSpan={4 + COLS.length} className="empty">No trips yet.</td>
@@ -105,6 +109,7 @@ function Row({
   trip,
   bookings,
   past,
+  range,
   editable,
   onPatch,
   onAddBooking,
@@ -114,6 +119,7 @@ function Row({
   trip: Trip;
   bookings: Booking[];
   past: boolean;
+  range: PlanRange;
   editable: boolean;
   onPatch: (id: string, patch: TripPatch) => Promise<boolean>;
   onAddBooking: (trip: Trip, column: SheetColumn, text: string) => Promise<boolean>;
@@ -134,8 +140,10 @@ function Row({
     save({ [k]: next });
   };
   const date = (k: "start_date" | "end_date") => (v: string) => {
-    const next = v || null;
+    const next = parseMonthDay(v, range);
+    if (next === "invalid") return setBad("Use month/day, like 1/14");
     if (next !== trip[k]) save({ [k]: next });
+    else setBad("");
   };
 
   return (
@@ -156,12 +164,12 @@ function Row({
       <td className="c-dates">
         {editable ? (
           <div className="dates">
-            <input type="date" aria-label="Start" defaultValue={trip.start_date ?? ""} onBlur={(e) => date("start_date")(e.target.value)} onKeyDown={blurOnEnter} />
+            <input aria-label="Start, month/day" placeholder="m/d" defaultValue={fmtMonthDay(trip.start_date)} onBlur={(e) => date("start_date")(e.target.value)} onKeyDown={blurOnEnter} />
             <span aria-hidden>–</span>
-            <input type="date" aria-label="End" defaultValue={trip.end_date ?? ""} min={trip.start_date ?? undefined} onBlur={(e) => date("end_date")(e.target.value)} onKeyDown={blurOnEnter} />
+            <input aria-label="End, month/day" placeholder="m/d" defaultValue={fmtMonthDay(trip.end_date)} onBlur={(e) => date("end_date")(e.target.value)} onKeyDown={blurOnEnter} />
           </div>
         ) : (
-          <span className="ro">{trip.start_date ? fmtRange(trip.start_date, trip.end_date) : ""}</span>
+          <span className="ro">{trip.start_date ? `${fmtMonthDay(trip.start_date)}${trip.end_date && trip.end_date !== trip.start_date ? ` – ${fmtMonthDay(trip.end_date)}` : ""}` : ""}</span>
         )}
         {bad && <span className="bad">{bad}</span>}
       </td>
@@ -222,6 +230,7 @@ function BookingCell({
   const sorted = [...bookings].sort((a, b) => (a.date || "9").localeCompare(b.date || "9"));
   return (
     <td className="c-book">
+      <div className="cellrow">
       {sorted.map((b) => (
         <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
           {b.title}
@@ -229,9 +238,10 @@ function BookingCell({
       ))}
       {editable && (
         <input
-          className="add"
+          className={sorted.length ? "add more" : "add"}
           aria-label={`Add to ${SHEET_COLUMNS[column].label}`}
-          placeholder="+ Add"
+          title={`Add to ${SHEET_COLUMNS[column].label}`}
+          placeholder={sorted.length ? "+" : "+ Add"}
           value={draft}
           maxLength={120}
           disabled={busy}
@@ -243,21 +253,27 @@ function BookingCell({
           }}
         />
       )}
+      </div>
     </td>
   );
 }
 
-function NewRow({ onAdd }: { onAdd: (t: TripPatch & { title: string }) => Promise<boolean> }) {
+function NewRow({ range, onAdd }: { range: PlanRange; onAdd: (t: TripPatch & { title: string }) => Promise<boolean> }) {
   const [title, setTitle] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [place, setPlace] = useState("");
   const [busy, setBusy] = useState(false);
+  const [bad, setBad] = useState("");
   const add = async () => {
     if (!title.trim() || busy) return;
-    if (start && end && end < start) return;
+    const s = parseMonthDay(start, range);
+    const e = parseMonthDay(end, range);
+    if (s === "invalid" || e === "invalid") return setBad("Use month/day, like 1/14");
+    if (s && e && e < s) return setBad("Ends before it starts");
+    setBad("");
     setBusy(true);
-    const ok = await onAdd({ title: title.trim(), start_date: start || null, end_date: end || null, place: place.trim() });
+    const ok = await onAdd({ title: title.trim(), start_date: s, end_date: e, place: place.trim() });
     setBusy(false);
     if (ok) {
       setTitle("");
@@ -280,10 +296,11 @@ function NewRow({ onAdd }: { onAdd: (t: TripPatch & { title: string }) => Promis
       </td>
       <td className="c-dates">
         <div className="dates">
-          <input type="date" aria-label="New trip start" value={start} onChange={(e) => setStart(e.target.value)} onKeyDown={enter} />
+          <input aria-label="New trip start, month/day" placeholder="m/d" value={start} onChange={(e) => setStart(e.target.value)} onKeyDown={enter} />
           <span aria-hidden>–</span>
-          <input type="date" aria-label="New trip end" value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} onKeyDown={enter} />
+          <input aria-label="New trip end, month/day" placeholder="m/d" value={end} onChange={(e) => setEnd(e.target.value)} onKeyDown={enter} />
         </div>
+        {bad && <span className="bad">{bad}</span>}
       </td>
       <td className="c-where">
         <input aria-label="New trip place" placeholder="City, country" value={place} maxLength={100} onChange={(e) => setPlace(e.target.value)} onKeyDown={enter} />
@@ -293,7 +310,7 @@ function NewRow({ onAdd }: { onAdd: (t: TripPatch & { title: string }) => Promis
           {busy ? "Adding…" : "Add"}
         </button>
       </td>
-      <td colSpan={COLS.length} className="hint">Add the trip first, then its bookings.</td>
+      <td colSpan={COLS.length} className="hint">Add the trip, then type its bookings into its row.</td>
     </tr>
   );
 }
