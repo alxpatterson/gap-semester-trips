@@ -1,25 +1,68 @@
 "use client";
 
 /**
- * Home's sheet: every trip as one row you type straight into, like the planning spreadsheet.
- * A cell saves when you leave it (or press Enter); the empty row at the bottom adds a trip; the
- * three booking columns add a booking to that trip from one line of text. Everything written here
- * is an ordinary trip or booking, so it shows on the calendar, the map and Bookings like any other.
+ * Home's sheet: every trip as one row, like the planning spreadsheet.
+ *
+ * It opens read-only: a trip or booking opens its sheet, and nothing can be changed by a stray tap.
+ * The pencil switches to editing, where every cell can be typed into but nothing is saved yet —
+ * changes are held here, marked, and counted. "Review changes" lists them in words, and only
+ * "Confirm and save" writes them, all at once, through `onApply`. "Discard" drops the lot.
+ * Everything written is an ordinary trip or booking, so it shows on the calendar, map and Bookings.
  */
 import { useState, type KeyboardEvent } from "react";
 import { fmtMonthDay, parseMonthDay, SHEET_COLUMNS, tripEnd, type PlanRange, type SheetColumn } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
 
 export type TripPatch = Partial<Pick<Trip, "title" | "start_date" | "end_date" | "place" | "status">>;
+export type NewTrip = TripPatch & { title: string };
+export type NewBooking = { tripId: string; column: SheetColumn; text: string };
+export type SheetChanges = { patches: { id: string; patch: TripPatch }[]; bookings: NewBooking[]; trips: NewTrip[] };
 
 const COLS = Object.keys(SHEET_COLUMNS) as SheetColumn[];
-const blurOnEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-  if (e.key === "Enter") e.currentTarget.blur();
-  if (e.key === "Escape") {
-    e.currentTarget.value = e.currentTarget.defaultValue;
-    e.currentTarget.blur();
+const STATUS: Record<Trip["status"], string> = { idea: "Idea", planned: "Planned", booked: "Booked" };
+
+/** What a row's cells hold while editing: the text as typed, so a half-typed date isn't lost. */
+type Draft = { title: string; start: string; end: string; place: string; status: Trip["status"] };
+const draftOf = (t: Trip): Draft => ({
+  title: t.title,
+  start: fmtMonthDay(t.start_date),
+  end: fmtMonthDay(t.end_date),
+  place: t.place ?? "",
+  status: t.status,
+});
+
+/** A row's draft as a patch of what changed, or the reason it can't be saved. */
+function patchOf(t: Trip, d: Draft, range: PlanRange): { patch: TripPatch; error?: string } {
+  const patch: TripPatch = {};
+  const start = parseMonthDay(d.start, range);
+  const end = parseMonthDay(d.end, range);
+  if (start === "invalid" || end === "invalid") return { patch, error: "Use month/day, like 1/14" };
+  if (start && end && end < start) return { patch, error: "Ends before it starts" };
+  if (!d.title.trim()) return { patch, error: "A trip needs a name" };
+  if (d.title.trim() !== t.title) patch.title = d.title.trim();
+  if (start !== t.start_date) patch.start_date = start;
+  if (end !== t.end_date) patch.end_date = end;
+  if (d.place.trim() !== (t.place ?? "")) patch.place = d.place.trim();
+  if (d.status !== t.status) patch.status = d.status;
+  return { patch };
+}
+
+const dateText = (s: string | null, e: string | null) => (s ? `${fmtMonthDay(s)}${e && e !== s ? ` – ${fmtMonthDay(e)}` : ""}` : "no dates");
+
+/** One line per change, in words, for the review list. */
+function describe(t: Trip, p: TripPatch): string[] {
+  const out: string[] = [];
+  const name = t.title;
+  if (p.title !== undefined) out.push(`Rename “${name}” to “${p.title}”`);
+  if (p.start_date !== undefined || p.end_date !== undefined) {
+    const s = p.start_date !== undefined ? p.start_date : t.start_date;
+    const e = p.end_date !== undefined ? p.end_date : t.end_date;
+    out.push(`${name}: dates ${dateText(t.start_date, t.end_date)} → ${dateText(s, e)}`);
   }
-};
+  if (p.place !== undefined) out.push(`${name}: where “${t.place || "—"}” → “${p.place || "—"}”`);
+  if (p.status !== undefined) out.push(`${name}: ${STATUS[t.status]} → ${STATUS[p.status]}`);
+  return out;
+}
 
 export function PlanSheet({
   trips,
@@ -27,10 +70,9 @@ export function PlanSheet({
   today,
   range,
   canEdit,
+  saving,
   readOnly,
-  onPatch,
-  onAddTrip,
-  onAddBooking,
+  onApply,
   onTrip,
   onBooking,
 }: {
@@ -40,21 +82,88 @@ export function PlanSheet({
   /** The plan's dates, which give a typed "1/14" its year. */
   range: PlanRange;
   canEdit: boolean;
+  saving: boolean;
   /** Trips that live in another plan (shared ones): shown, but edited from their own plan. */
   readOnly: (id: string) => boolean;
-  onPatch: (id: string, patch: TripPatch) => Promise<boolean>;
-  onAddTrip: (t: TripPatch & { title: string }) => Promise<boolean>;
-  onAddBooking: (trip: Trip, column: SheetColumn, text: string) => Promise<boolean>;
+  onApply: (changes: SheetChanges) => Promise<boolean>;
   onTrip: (id: string) => void;
   onBooking: (id: string) => void;
 }) {
+  const [editing, setEditing] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
+  const [added, setAdded] = useState<(NewBooking & { key: number })[]>([]);
+  const [newTrip, setNewTrip] = useState({ title: "", start: "", end: "", place: "" });
+
   const rows = [...trips].sort((a, b) => (a.start_date || "9").localeCompare(b.start_date || "9") || a.title.localeCompare(b.title));
+  const byId = new Map(trips.map((t) => [t.id, t]));
+
+  // Everything pending, worked out fresh from the drafts on every render.
+  const patches: { id: string; patch: TripPatch }[] = [];
+  const errors: Record<string, string> = {};
+  for (const [id, d] of Object.entries(drafts)) {
+    const t = byId.get(id);
+    if (!t) continue;
+    const { patch, error } = patchOf(t, d, range);
+    if (error) errors[id] = error;
+    else if (Object.keys(patch).length) patches.push({ id, patch });
+  }
+  const nt = newTrip.title.trim();
+  const ntStart = parseMonthDay(newTrip.start, range);
+  const ntEnd = parseMonthDay(newTrip.end, range);
+  const ntError =
+    nt && (ntStart === "invalid" || ntEnd === "invalid") ? "Use month/day, like 1/14" : nt && ntStart && ntEnd && ntEnd < ntStart ? "Ends before it starts" : "";
+  const newTrips: NewTrip[] =
+    nt && !ntError ? [{ title: nt, start_date: ntStart as string | null, end_date: ntEnd as string | null, place: newTrip.place.trim() }] : [];
+
+  const lines = [
+    ...patches.flatMap(({ id, patch }) => describe(byId.get(id)!, patch)),
+    ...added.map((b) => `${byId.get(b.tripId)?.title ?? "Trip"}: add “${b.text}” to ${SHEET_COLUMNS[b.column].label} (to book)`),
+    ...newTrips.map((t) => `New trip “${t.title}”${t.start_date ? `, ${dateText(t.start_date, t.end_date ?? null)}` : ""}${t.place ? `, ${t.place}` : ""}`),
+  ];
+  const blocked = Object.keys(errors).length > 0 || !!ntError;
+
+  const reset = () => {
+    setEditing(false);
+    setReviewing(false);
+    setDrafts({});
+    setAdded([]);
+    setNewTrip({ title: "", start: "", end: "", place: "" });
+  };
+  const edit = (t: Trip, k: keyof Draft, v: string) => {
+    setReviewing(false);
+    setDrafts((ds) => ({ ...ds, [t.id]: { ...(ds[t.id] ?? draftOf(t)), [k]: v } }));
+  };
+  const confirm = async () => {
+    if (await onApply({ patches, bookings: added.map(({ tripId, column, text }) => ({ tripId, column, text })), trips: newTrips })) reset();
+  };
+
+  const editable = (id: string) => editing && !readOnly(id);
+  const dirty = (t: Trip, k: keyof Draft) => {
+    const d = drafts[t.id];
+    return !!d && d[k] !== draftOf(t)[k];
+  };
+
   return (
-    <section className="panel psheet-panel">
+    <section className={`panel psheet-panel ${editing ? "editing" : ""}`}>
       <div className="psheet-head">
         <h3>Plan</h3>
-        {canEdit && <span className="hint">Type in any cell to change it. Dates are month/day, like 1/14. Green dot booked, amber to book.</span>}
+        {editing ? (
+          <span className="hint">Editing. Nothing is saved until you review and confirm. Dates are month/day, like 1/14.</span>
+        ) : (
+          <span className="hint">Green dot booked, amber to book.</span>
+        )}
+        {canEdit && !editing && (
+          <button className="btn small pencil" onClick={() => setEditing(true)} aria-label="Edit the plan" title="Edit the plan">
+            <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+            </svg>
+            Edit
+          </button>
+        )}
       </div>
+
       <div className="psheet-scroll">
         <table className="psheet">
           <colgroup>
@@ -78,22 +187,96 @@ export function PlanSheet({
             </tr>
           </thead>
           <tbody>
-            {rows.map((t) => (
-              <Row
-                key={`${t.id}:${t.title}:${t.start_date}:${t.end_date}:${t.place}:${t.status}`}
-                trip={t}
-                bookings={bookings.filter((b) => b.trip_id === t.id)}
-                past={!!tripEnd(t) && tripEnd(t)! < today}
-                range={range}
-                editable={canEdit && !readOnly(t.id)}
-                onPatch={onPatch}
-                onAddBooking={onAddBooking}
-                onTrip={onTrip}
-                onBooking={onBooking}
-              />
-            ))}
-            {canEdit && <NewRow range={range} onAdd={onAddTrip} />}
-            {!canEdit && rows.length === 0 && (
+            {rows.map((t) => {
+              const d = drafts[t.id] ?? draftOf(t);
+              const on = editable(t.id);
+              return (
+                <tr key={t.id} className={!!tripEnd(t) && tripEnd(t)! < today && !editing ? "past" : ""}>
+                  <td className={`c-trip k-${t.kind}`}>
+                    <div className="tcell">
+                      <span className="sw" aria-hidden />
+                      {on ? (
+                        <input aria-label="Trip" className={dirty(t, "title") ? "dirty" : ""} value={d.title} maxLength={80} onChange={(e) => edit(t, "title", e.target.value)} />
+                      ) : (
+                        <button className="ro name" title={`Open ${t.title}`} onClick={() => onTrip(t.id)}>
+                          {t.title}
+                        </button>
+                      )}
+                      {!on && <span className="chev" aria-hidden>›</span>}
+                    </div>
+                  </td>
+                  <td className="c-dates">
+                    {on ? (
+                      <div className="dates">
+                        <input aria-label="Start, month/day" placeholder="m/d" className={dirty(t, "start") ? "dirty" : ""} value={d.start} onChange={(e) => edit(t, "start", e.target.value)} />
+                        <span aria-hidden>–</span>
+                        <input aria-label="End, month/day" placeholder="m/d" className={dirty(t, "end") ? "dirty" : ""} value={d.end} onChange={(e) => edit(t, "end", e.target.value)} />
+                      </div>
+                    ) : (
+                      <span className="ro">{t.start_date ? dateText(t.start_date, t.end_date) : ""}</span>
+                    )}
+                    {errors[t.id] && <span className="bad">{errors[t.id]}</span>}
+                  </td>
+                  <td className="c-where">
+                    {on ? (
+                      <input aria-label="Where" placeholder="City, country" className={dirty(t, "place") ? "dirty" : ""} value={d.place} maxLength={100} onChange={(e) => edit(t, "place", e.target.value)} />
+                    ) : (
+                      <span className="ro" title={t.place}>{t.place}</span>
+                    )}
+                  </td>
+                  <td className="c-status">
+                    {on ? (
+                      <select aria-label="Status" className={`pill ${d.status} ${dirty(t, "status") ? "dirty" : ""}`} value={d.status} onChange={(e) => edit(t, "status", e.target.value)}>
+                        <option value="idea">Idea</option>
+                        <option value="planned">Planned</option>
+                        <option value="booked">Booked</option>
+                      </select>
+                    ) : (
+                      <span className={`pill ${t.status}`}>{t.status}</span>
+                    )}
+                  </td>
+                  {COLS.map((c) => (
+                    <BookingCell
+                      key={c}
+                      column={c}
+                      bookings={bookings.filter((b) => b.trip_id === t.id && SHEET_COLUMNS[c].types.includes(b.type))}
+                      pending={added.filter((b) => b.tripId === t.id && b.column === c)}
+                      editable={on}
+                      onAdd={(text) => {
+                        setReviewing(false);
+                        setAdded((a) => [...a, { tripId: t.id, column: c, text, key: Date.now() + Math.random() }]);
+                      }}
+                      onUnadd={(key) => setAdded((a) => a.filter((b) => b.key !== key))}
+                      onBooking={onBooking}
+                    />
+                  ))}
+                </tr>
+              );
+            })}
+            {editing && (
+              <tr className="new">
+                <td className="c-trip">
+                  <div className="tcell">
+                    <span className="sw" aria-hidden />
+                    <input aria-label="New trip" placeholder="+ New trip" className={nt ? "dirty" : ""} value={newTrip.title} maxLength={80} onChange={(e) => setNewTrip({ ...newTrip, title: e.target.value })} />
+                    <span />
+                  </div>
+                </td>
+                <td className="c-dates">
+                  <div className="dates">
+                    <input aria-label="New trip start, month/day" placeholder="m/d" value={newTrip.start} onChange={(e) => setNewTrip({ ...newTrip, start: e.target.value })} />
+                    <span aria-hidden>–</span>
+                    <input aria-label="New trip end, month/day" placeholder="m/d" value={newTrip.end} onChange={(e) => setNewTrip({ ...newTrip, end: e.target.value })} />
+                  </div>
+                  {ntError && <span className="bad">{ntError}</span>}
+                </td>
+                <td className="c-where">
+                  <input aria-label="New trip place" placeholder="City, country" value={newTrip.place} maxLength={100} onChange={(e) => setNewTrip({ ...newTrip, place: e.target.value })} />
+                </td>
+                <td colSpan={1 + COLS.length} className="hint">A new trip starts as an idea. Add its bookings after it's saved.</td>
+              </tr>
+            )}
+            {rows.length === 0 && !editing && (
               <tr>
                 <td colSpan={4 + COLS.length} className="empty">No trips yet.</td>
               </tr>
@@ -101,216 +284,108 @@ export function PlanSheet({
           </tbody>
         </table>
       </div>
-    </section>
-  );
-}
 
-function Row({
-  trip,
-  bookings,
-  past,
-  range,
-  editable,
-  onPatch,
-  onAddBooking,
-  onTrip,
-  onBooking,
-}: {
-  trip: Trip;
-  bookings: Booking[];
-  past: boolean;
-  range: PlanRange;
-  editable: boolean;
-  onPatch: (id: string, patch: TripPatch) => Promise<boolean>;
-  onAddBooking: (trip: Trip, column: SheetColumn, text: string) => Promise<boolean>;
-  onTrip: (id: string) => void;
-  onBooking: (id: string) => void;
-}) {
-  const [bad, setBad] = useState("");
-  const save = (patch: TripPatch) => {
-    const start = patch.start_date !== undefined ? patch.start_date : trip.start_date;
-    const end = patch.end_date !== undefined ? patch.end_date : trip.end_date;
-    if (start && end && end < start) return setBad("Ends before it starts");
-    setBad("");
-    void onPatch(trip.id, patch);
-  };
-  const text = (k: "title" | "place") => (v: string) => {
-    const next = v.trim();
-    if (next === (trip[k] ?? "") || (k === "title" && !next)) return;
-    save({ [k]: next });
-  };
-  const date = (k: "start_date" | "end_date") => (v: string) => {
-    const next = parseMonthDay(v, range);
-    if (next === "invalid") return setBad("Use month/day, like 1/14");
-    if (next !== trip[k]) save({ [k]: next });
-    else setBad("");
-  };
-
-  return (
-    <tr className={past ? "past" : ""}>
-      <td className={`c-trip k-${trip.kind}`}>
-        <div className="tcell">
-          <span className="sw" aria-hidden />
-          {editable ? (
-            <input aria-label="Trip" defaultValue={trip.title} maxLength={80} onBlur={(e) => text("title")(e.target.value)} onKeyDown={blurOnEnter} />
+      {editing && (
+        <div className="psheet-bar" role="region" aria-label="Unsaved changes">
+          {reviewing && lines.length > 0 ? (
+            <>
+              <div className="review">
+                <strong>Save {lines.length === 1 ? "this change" : `these ${lines.length} changes`}?</strong>
+                <ul>
+                  {lines.map((l, i) => (
+                    <li key={i}>{l}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="acts">
+                <button className="btn" onClick={() => setReviewing(false)} disabled={saving}>
+                  Keep editing
+                </button>
+                <button className="btn primary" onClick={confirm} disabled={saving || blocked}>
+                  {saving ? "Saving…" : "Confirm and save"}
+                </button>
+              </div>
+            </>
           ) : (
-            <span className="ro">{trip.title}</span>
+            <>
+              <span className="count">
+                {blocked ? "Fix the marked cells first" : lines.length ? `${lines.length} unsaved ${lines.length === 1 ? "change" : "changes"}` : "No changes yet"}
+              </span>
+              <div className="acts">
+                <button className="btn" onClick={reset} disabled={saving}>
+                  {lines.length ? "Discard" : "Done"}
+                </button>
+                <button className="btn primary" onClick={() => setReviewing(true)} disabled={!lines.length || blocked}>
+                  Review changes
+                </button>
+              </div>
+            </>
           )}
-          <button className="open" aria-label={`Open ${trip.title}`} title="Open" onClick={() => onTrip(trip.id)}>
-            ›
-          </button>
         </div>
-      </td>
-      <td className="c-dates">
-        {editable ? (
-          <div className="dates">
-            <input aria-label="Start, month/day" placeholder="m/d" defaultValue={fmtMonthDay(trip.start_date)} onBlur={(e) => date("start_date")(e.target.value)} onKeyDown={blurOnEnter} />
-            <span aria-hidden>–</span>
-            <input aria-label="End, month/day" placeholder="m/d" defaultValue={fmtMonthDay(trip.end_date)} onBlur={(e) => date("end_date")(e.target.value)} onKeyDown={blurOnEnter} />
-          </div>
-        ) : (
-          <span className="ro">{trip.start_date ? `${fmtMonthDay(trip.start_date)}${trip.end_date && trip.end_date !== trip.start_date ? ` – ${fmtMonthDay(trip.end_date)}` : ""}` : ""}</span>
-        )}
-        {bad && <span className="bad">{bad}</span>}
-      </td>
-      <td className="c-where">
-        {editable ? (
-          <input aria-label="Where" defaultValue={trip.place} maxLength={100} placeholder="City, country" onBlur={(e) => text("place")(e.target.value)} onKeyDown={blurOnEnter} />
-        ) : (
-          <span className="ro">{trip.place}</span>
-        )}
-      </td>
-      <td className="c-status">
-        {editable ? (
-          <select aria-label="Status" className={`pill ${trip.status}`} defaultValue={trip.status} onChange={(e) => save({ status: e.target.value as Trip["status"] })}>
-            <option value="idea">Idea</option>
-            <option value="planned">Planned</option>
-            <option value="booked">Booked</option>
-          </select>
-        ) : (
-          <span className={`pill ${trip.status}`}>{trip.status}</span>
-        )}
-      </td>
-      {COLS.map((c) => (
-        <BookingCell
-          key={c}
-          column={c}
-          bookings={bookings.filter((b) => SHEET_COLUMNS[c].types.includes(b.type))}
-          editable={editable}
-          onAdd={(text) => onAddBooking(trip, c, text)}
-          onBooking={onBooking}
-        />
-      ))}
-    </tr>
+      )}
+    </section>
   );
 }
 
 function BookingCell({
   column,
   bookings,
+  pending,
   editable,
   onAdd,
+  onUnadd,
   onBooking,
 }: {
   column: SheetColumn;
   bookings: Booking[];
+  pending: (NewBooking & { key: number })[];
   editable: boolean;
-  onAdd: (text: string) => Promise<boolean>;
+  onAdd: (text: string) => void;
+  onUnadd: (key: number) => void;
   onBooking: (id: string) => void;
 }) {
   const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const add = async () => {
+  const add = () => {
     const text = draft.trim();
-    if (!text || busy) return;
-    setBusy(true);
-    if (await onAdd(text)) setDraft("");
-    setBusy(false);
+    if (!text) return;
+    onAdd(text);
+    setDraft("");
   };
   const sorted = [...bookings].sort((a, b) => (a.date || "9").localeCompare(b.date || "9"));
+  const some = sorted.length + pending.length > 0;
   return (
     <td className="c-book">
       <div className="cellrow">
-      {sorted.map((b) => (
-        <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
-          {b.title}
-        </button>
-      ))}
-      {editable && (
-        <input
-          className={sorted.length ? "add more" : "add"}
-          aria-label={`Add to ${SHEET_COLUMNS[column].label}`}
-          title={`Add to ${SHEET_COLUMNS[column].label}`}
-          placeholder={sorted.length ? "+" : "+ Add"}
-          value={draft}
-          maxLength={120}
-          disabled={busy}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={add}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void add();
-            if (e.key === "Escape") setDraft("");
-          }}
-        />
-      )}
+        {sorted.map((b) => (
+          <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
+            {b.title}
+          </button>
+        ))}
+        {pending.map((b) => (
+          <span key={b.key} className="bk new" title={`${b.text} (not saved yet)`}>
+            <span className="t">{b.text}</span>
+            <button aria-label={`Remove ${b.text}`} onClick={() => onUnadd(b.key)}>
+              ×
+            </button>
+          </span>
+        ))}
+        {editable && (
+          <input
+            className={some ? "add more" : "add"}
+            aria-label={`Add to ${SHEET_COLUMNS[column].label}`}
+            title={`Add to ${SHEET_COLUMNS[column].label}`}
+            placeholder={some ? "+" : "+ Add"}
+            value={draft}
+            maxLength={120}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={add}
+            onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+              if (e.key === "Enter") add();
+              if (e.key === "Escape") setDraft("");
+            }}
+          />
+        )}
       </div>
     </td>
-  );
-}
-
-function NewRow({ range, onAdd }: { range: PlanRange; onAdd: (t: TripPatch & { title: string }) => Promise<boolean> }) {
-  const [title, setTitle] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [place, setPlace] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [bad, setBad] = useState("");
-  const add = async () => {
-    if (!title.trim() || busy) return;
-    const s = parseMonthDay(start, range);
-    const e = parseMonthDay(end, range);
-    if (s === "invalid" || e === "invalid") return setBad("Use month/day, like 1/14");
-    if (s && e && e < s) return setBad("Ends before it starts");
-    setBad("");
-    setBusy(true);
-    const ok = await onAdd({ title: title.trim(), start_date: s, end_date: e, place: place.trim() });
-    setBusy(false);
-    if (ok) {
-      setTitle("");
-      setStart("");
-      setEnd("");
-      setPlace("");
-    }
-  };
-  const enter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") void add();
-  };
-  return (
-    <tr className="new">
-      <td className="c-trip">
-        <div className="tcell">
-          <span className="sw" aria-hidden />
-          <input aria-label="New trip" placeholder="+ New trip" value={title} maxLength={80} disabled={busy} onChange={(e) => setTitle(e.target.value)} onKeyDown={enter} />
-          <span />
-        </div>
-      </td>
-      <td className="c-dates">
-        <div className="dates">
-          <input aria-label="New trip start, month/day" placeholder="m/d" value={start} onChange={(e) => setStart(e.target.value)} onKeyDown={enter} />
-          <span aria-hidden>–</span>
-          <input aria-label="New trip end, month/day" placeholder="m/d" value={end} onChange={(e) => setEnd(e.target.value)} onKeyDown={enter} />
-        </div>
-        {bad && <span className="bad">{bad}</span>}
-      </td>
-      <td className="c-where">
-        <input aria-label="New trip place" placeholder="City, country" value={place} maxLength={100} onChange={(e) => setPlace(e.target.value)} onKeyDown={enter} />
-      </td>
-      <td className="c-status">
-        <button className="btn primary small" disabled={!title.trim() || busy} onClick={add}>
-          {busy ? "Adding…" : "Add"}
-        </button>
-      </td>
-      <td colSpan={COLS.length} className="hint">Add the trip, then type its bookings into its row.</td>
-    </tr>
   );
 }

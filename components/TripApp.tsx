@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
-import { canEditPlan, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView, type SheetColumn } from "@/lib/logic";
+import { canEditPlan, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView } from "@/lib/logic";
 import { countryVisits, schengenOf } from "@/lib/places";
 import type { Booking, BookingPerson, Category, CountryMark, Expense, MarkKind, Member, MemberRole, Plan, PlanKind, Profile, SyncStatus, Task, Trip, TripNote } from "@/lib/types";
 import { nameOf } from "@/lib/split";
@@ -16,7 +16,7 @@ import { BookingDetail, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
 import InstallHint from "./InstallHint";
 import MapTab from "./MapTab";
-import { PlanSheet, type TripPatch } from "./PlanSheet";
+import { PlanSheet, type SheetChanges } from "./PlanSheet";
 import { Onboarding, RecoveryScreen, SetPassword, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
 import { Sheet, useToast } from "./ui";
@@ -386,20 +386,51 @@ function PlanView({
     setView(id ? { kind: "trip", id } : null);
   };
 
-  // ---------- The Home sheet: a cell at a time, no sheet opened ----------
-  // A new Where also sets Schengen when a country can be read from it, so a trip typed in here
-  // never counts the wrong way toward the 90 days; with none, the flag is left as it was.
-  const patchTrip = (id: string, patch: TripPatch) => {
-    const t = trips.find((x) => x.id === id);
-    const schengen = patch.place !== undefined && t ? schengenOf({ place: patch.place, title: patch.title ?? t.title }) : null;
-    const data = schengen === null ? patch : { ...patch, schengen };
-    return run(() => sb.from("trips").update(data).eq("plan_id", planId).eq("id", id), "Saved");
-  };
-
-  // Unknown place → counted as Schengen: overcounting warns early, undercounting doesn't warn at all.
-  const addSheetTrip = (t: TripPatch & { title: string }) =>
-    run(
-      () =>
+  // ---------- The Home sheet: changes confirmed together, written in one go ----------
+  // A new Where also sets Schengen when a country can be read from it, so a trip typed in there
+  // never counts the wrong way toward the 90 days; with none, the flag is left as it was. A new
+  // trip whose place can't be read counts as Schengen: overcounting warns early, undercounting
+  // doesn't warn at all. A booking typed into a row is to book, dated with the trip as it will be.
+  const applySheet = async ({ patches, bookings: newBookings, trips: newTrips }: SheetChanges) => {
+    setSaving(true);
+    const failed: string[] = [];
+    const write = async (what: string, fn: () => PromiseLike<{ error: { message: string } | null }>) => {
+      const { error } = await fn();
+      if (error) failed.push(`${what}: ${error.message}`);
+    };
+    const after = new Map(trips.map((t) => [t.id, t]));
+    for (const { id, patch } of patches) {
+      const t = trips.find((x) => x.id === id);
+      if (!t) continue;
+      const schengen = patch.place !== undefined ? schengenOf({ place: patch.place, title: patch.title ?? t.title }) : null;
+      const data = schengen === null ? patch : { ...patch, schengen };
+      await write(t.title, () => sb.from("trips").update(data).eq("plan_id", planId).eq("id", id));
+      after.set(id, { ...t, ...patch });
+    }
+    for (const b of newBookings) {
+      const t = after.get(b.tripId);
+      if (!t) continue;
+      const type = guessBookingType(b.column, b.text);
+      const data: BookingInput = {
+        title: b.text,
+        type,
+        status: "todo",
+        trip_id: t.id,
+        date: t.start_date,
+        end_date: type === "stay" ? t.end_date : null,
+        time: "",
+        arrive_time: "",
+        provider: "",
+        cost: 0,
+        confirmation: "",
+        link: "",
+        notes: "",
+        counts_in_budget: true,
+      };
+      await write(b.text, () => sb.from("bookings").insert({ ...data, plan_id: planId, id: crypto.randomUUID() }));
+    }
+    for (const t of newTrips) {
+      await write(t.title, () =>
         sb.from("trips").insert({
           plan_id: planId,
           id: crypto.randomUUID(),
@@ -412,29 +443,16 @@ function PlanView({
           schengen: schengenOf({ place: t.place ?? "", title: t.title }) ?? true,
           notes: "",
         }),
-      "Trip added",
-    );
-
-  // One line of text becomes a booking on that trip, to book, dated with the trip.
-  const addSheetBooking = (trip: Trip, column: SheetColumn, text: string) => {
-    const type = guessBookingType(column, text);
-    const data: BookingInput = {
-      title: text,
-      type,
-      status: "todo",
-      trip_id: trip.id,
-      date: trip.start_date,
-      end_date: type === "stay" ? trip.end_date : null,
-      time: "",
-      arrive_time: "",
-      provider: "",
-      cost: 0,
-      confirmation: "",
-      link: "",
-      notes: "",
-      counts_in_budget: true,
-    };
-    return run(() => sb.from("bookings").insert({ ...data, plan_id: planId, id: crypto.randomUUID() }), "Booking added");
+      );
+    }
+    setSaving(false);
+    await load();
+    if (failed.length) {
+      toast(online ? `Couldn't save ${failed.length === 1 ? failed[0] : `${failed.length} changes (first: ${failed[0]})`}` : "You're offline, so changes can't be saved");
+      return false;
+    }
+    toast("Changes saved");
+    return true;
   };
 
   const saveBooking = async (data: BookingInput, id?: string) => {
@@ -885,10 +903,9 @@ function PlanView({
           today={today}
           range={range}
           canEdit={canEdit}
+          saving={saving}
           readOnly={(id) => !!sharedIn[id]}
-          onPatch={patchTrip}
-          onAddTrip={addSheetTrip}
-          onAddBooking={addSheetBooking}
+          onApply={applySheet}
           onTrip={(id) => setView({ kind: "trip", id })}
           onBooking={(id) => setView({ kind: "booking", id })}
         />

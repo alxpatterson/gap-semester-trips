@@ -648,6 +648,24 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet tr.new td { border-bottom: 0; }
 .psheet tr.new .tcell input { font-weight: 400; }
 .psheet td.hint { font-size: 12.5px; color: var(--muted); padding-left: 10px; }
+/* Read-only until the pencil; then edits are held, marked, and confirmed together. */
+.psheet-head .pencil { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.psheet .ro.name { border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-align: left; padding: 5px 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-sm); cursor: pointer; }
+.psheet .ro.name:hover { background: var(--soft); }
+.psheet .chev { color: var(--ink); padding: 0 4px; }
+.psheet .ro { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psheet-panel.editing .psheet input { border-color: var(--line); background: var(--surface); }
+.psheet-panel.editing .psheet input.dirty, .psheet-panel.editing .psheet select.dirty { background: color-mix(in srgb, var(--k-weekend) 30%, var(--surface)); border-color: color-mix(in srgb, var(--k-weekend) 80%, var(--ink) 10%); }
+.psheet .bk.new { display: inline-flex; align-items: center; gap: 2px; border: 1px dashed color-mix(in srgb, var(--k-weekend) 80%, var(--ink) 10%); background: color-mix(in srgb, var(--k-weekend) 25%, var(--surface)); cursor: default; }
+.psheet .bk.new .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.psheet .bk.new button { border: 0; background: transparent; color: var(--ink); padding: 0 3px; font-size: 15px; line-height: 1; }
+.psheet .bk.new::before { display: none; }
+.psheet-bar { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 8px 12px 4px; padding: 10px 12px; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow); padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+.psheet-bar .count { font-size: 13.5px; font-weight: 600; }
+.psheet-bar .acts { display: flex; gap: 8px; margin-left: auto; }
+.psheet-bar .review { flex: 1 1 320px; min-width: 0; font-size: 13.5px; }
+.psheet-bar .review ul { margin: 6px 0 0; padding-left: 18px; max-height: 180px; overflow-y: auto; }
+.psheet-bar .review li { margin: 2px 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
   /* 16px stops iOS zooming into a cell when it's tapped. */
   .psheet input, .psheet select, .psheet .add { font-size: 16px; }
