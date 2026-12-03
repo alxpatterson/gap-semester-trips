@@ -5,7 +5,18 @@ import { categoryOf } from "@/lib/logic";
 import { bookingIcs, icsFileName } from "@/lib/ics";
 import type { Booking, BookingType, Trip } from "@/lib/types";
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+/** `back`, when given, puts an arrow before the title that returns to where this sheet was opened from. */
+export function Sheet({
+  title,
+  onClose,
+  back,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  back?: { label: string; go: () => void };
+  children: ReactNode;
+}) {
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -18,6 +29,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <button className="overlay" aria-label="Close" onClick={onClose} tabIndex={-1} />
       <aside className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
         <div className="sheet-head">
+          {back && (
+            <button className="back" aria-label={`Back to ${back.label}`} title={`Back to ${back.label}`} onClick={back.go}>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+          )}
           <h2 id="sheet-title">{title}</h2>
           <button ref={closeRef} className="x" aria-label="Close" onClick={onClose}>
             ×

@@ -23,9 +23,10 @@ import { Sheet, useToast } from "./ui";
 
 type View =
   | { kind: "trip"; id: string }
-  | { kind: "booking"; id: string }
+  // `back` is the trip a booking was opened from, so its sheet can offer a way back to it.
+  | { kind: "booking"; id: string; back?: string }
   | { kind: "trip-form"; trip?: Partial<Trip> }
-  | { kind: "booking-form"; booking?: Partial<Booking> }
+  | { kind: "booking-form"; booking?: Partial<Booking>; back?: string }
   | { kind: "people" }
   | { kind: "day-pick"; start: string; end: string }
   | { kind: "country"; code: string }
@@ -455,12 +456,12 @@ function PlanView({
     return true;
   };
 
-  const saveBooking = async (data: BookingInput, id?: string) => {
+  const saveBooking = async (data: BookingInput, id?: string, back?: string) => {
     const done = await run(
       () => (id ? sb.from("bookings").update(data).eq("plan_id", planId).eq("id", id) : sb.from("bookings").insert({ ...data, plan_id: planId, id: crypto.randomUUID() })),
       id ? "Booking saved" : "Booking added",
     );
-    if (done) setView(id ? { kind: "booking", id } : null);
+    if (done) setView(id ? { kind: "booking", id, back } : back ? { kind: "trip", id: back } : null);
   };
 
   // assignee is only sent when one is picked, so adding a to-do keeps working before 0010 has run.
@@ -593,8 +594,8 @@ function PlanView({
             trip={trip}
             bookings={bookings}
             canEdit={canEdit}
-            onOpenBooking={(id) => setView({ kind: "booking", id })}
-            onAddBooking={() => setView({ kind: "booking-form", booking: { trip_id: trip.id, date: trip.start_date } })}
+            onOpenBooking={(id) => setView({ kind: "booking", id, back: trip.id })}
+            onAddBooking={() => setView({ kind: "booking-form", booking: { trip_id: trip.id, date: trip.start_date }, back: trip.id })}
             onEdit={() => setView({ kind: "trip-form", trip })}
             onDelete={() => remove("trips", trip.id)}
           />
@@ -638,16 +639,17 @@ function PlanView({
       );
   } else if (view?.kind === "booking") {
     const booking = bookings.find((b) => b.id === view.id);
+    const from = view.back ? allTrips.find((t) => t.id === view.back) : undefined;
     if (booking)
       sheet = (
-        <Sheet title={booking.title} onClose={() => setView(null)}>
+        <Sheet title={booking.title} onClose={() => setView(null)} back={from ? { label: from.title, go: () => setView({ kind: "trip", id: from.id }) } : undefined}>
           <BookingDetail
             booking={booking}
             trip={trips.find((t) => t.id === booking.trip_id)}
             currency={plan?.currency ?? "USD"}
             canEdit={canEdit}
             toast={toast}
-            onEdit={() => setView({ kind: "booking-form", booking })}
+            onEdit={() => setView({ kind: "booking-form", booking, back: view.back })}
             onDelete={() => remove("bookings", booking.id)}
           />
           {social.on && (
@@ -707,8 +709,8 @@ function PlanView({
           booking={view.booking}
           trips={trips}
           saving={saving}
-          onSave={(d) => saveBooking(d, view.booking?.id)}
-          onCancel={() => setView(view.booking?.id ? { kind: "booking", id: view.booking.id } : null)}
+          onSave={(d) => saveBooking(d, view.booking?.id, view.back)}
+          onCancel={() => setView(view.booking?.id ? { kind: "booking", id: view.booking.id, back: view.back } : view.back ? { kind: "trip", id: view.back } : null)}
         />
       </Sheet>
     );

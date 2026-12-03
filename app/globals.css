@@ -426,6 +426,8 @@ a { color: var(--link); }
 .sheet-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .sheet-head h2 { font-family: var(--display); font-weight: 500; font-size: 20px; margin: 0 auto 0 0; min-width: 0; overflow-wrap: anywhere; }
 .x { border: 0; background: var(--soft); border-radius: var(--r-md); width: 32px; height: 32px; font-size: 18px; line-height: 1; }
+.sheet-head .back { flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; background: var(--soft); color: var(--ink); border-radius: var(--r-md); width: 32px; height: 32px; margin-right: -2px; }
+.sheet-head .back:hover { background: var(--line); }
 .sheet-body { padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; flex: 1; }
 .facts { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 12px; margin: 0; }
 .facts dt { color: var(--ink); font-size: 13px; }
