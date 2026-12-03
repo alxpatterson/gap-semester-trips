@@ -360,8 +360,15 @@ a { color: var(--link); }
 
 /* The countries as a list under the map, in columns where the width allows. */
 .country-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 14px; margin: 0; padding: 0; list-style: none; }
-.wm-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-.wm-svg:active { cursor: grabbing; }
+/* The drawing sits on its own composited layer. While the map moves, the layer is slid and
+   scaled (cheap: no layout, paint or raster) and the SVG is only redrawn once it settles. */
+.wm-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.wm-stage:active { cursor: grabbing; }
+.wm-layer { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.wm-svg { position: absolute; display: block; touch-action: none; }
+/* Dots and names, in screen pixels over the scaled drawing. Only the dots take taps. */
+.wm-marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.wm-marks .wm-dot { pointer-events: auto; cursor: pointer; }
 .wm-waiting { display: grid; place-items: center; text-align: center; padding: 24px; color: var(--ink); font-size: 13px; background: var(--soft); }
 
 .wm-country { fill: var(--map-land); stroke: var(--map-sea); stroke-width: 1; vector-effect: non-scaling-stroke; }

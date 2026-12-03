@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COUNTRIES, MAP_HEIGHT, MAP_WIDTH, projectLonLat, type Country } from "@/lib/countries";
 import { COUNTRY_PATHS } from "@/lib/world-map";
 import type { CountryVisit } from "@/lib/places";
@@ -12,10 +12,14 @@ import type { CountryVisit } from "@/lib/places";
  * This file pulls in the outlines, which are the better part of 64KB, so MapTab loads it on
  * demand rather than it riding along on the way to the calendar.
  *
- * On how fast it feels: the drawing itself runs at 60fps in a production build even on a
- * throttled phone, so nothing here tries to dodge React. What makes a map feel slow is the input
- * mapping — a wheel notch that barely zooms, a drag that stops dead, a button that teleports —
- * so that is what the wheel normalising, the flick, the zoom glide and the tweens below are for.
+ * On how fast it feels: redrawing the SVG costs layout, paint and raster for every outline, which
+ * a phone can't do sixty times a second. So while the map moves (drag, pinch, wheel, a tween) it is
+ * not redrawn at all: the last drawing sits on a composited layer that is slid and scaled with a
+ * CSS transform, and React redraws it sharp once it settles (setLive and commit). The drawing
+ * reaches OVERSCAN past the panel so there is land to show at the edges meanwhile. Dots and names
+ * live on a separate layer in screen pixels, so they keep their size mid-zoom and only slide.
+ * The rest of the feel is input mapping: the wheel normalising, a spring that turns mouse notches
+ * into one zoom, a trackpad followed exactly, the flick, and tweens for the buttons.
  */
 
 /** How far in the map goes: the whole world across, down to a country or two. */
@@ -56,12 +60,23 @@ const FLICK_MIN = 0.25;
 /** How quickly a flick runs out: the time constant of the decay, in milliseconds. */
 const FLICK_DECAY = 170;
 /**
- * Zooming glides rather than steps. Each wheel notch, button press or double tap moves a target,
- * and the map eases toward it every frame, so a run of notches reads as one continuous zoom
- * instead of a staircase of jumps. This is the time constant of that easing, in milliseconds:
- * short enough that a trackpad pinch still feels attached to the fingers.
+ * A mouse notch, button or double tap moves a target and a spring carries the map there, so a run
+ * of notches reads as one continuous zoom. This is the spring's stiffness (radians a second): it
+ * settles a single notch in about 150ms. A trackpad skips the spring and is followed exactly.
  */
-const GLIDE_MS = 95;
+const GLIDE_SPRING = 26;
+/** A wheel event smaller than this, in pixels, is a trackpad (or a smooth wheel) and is followed exactly. */
+const WHEEL_STEP_PX = 50;
+/**
+ * While the map moves, the drawing is slid and scaled rather than redrawn, and it is drawn with
+ * this much extra all round (as a fraction of the panel) so zooming out or panning has land to
+ * show rather than empty sea at the edges.
+ */
+const OVERSCAN = 0.5;
+/** Zoomed in further than this since the last drawing, the outlines go soft, so redraw early. */
+const MAX_STRETCH = 2;
+/** Still for this long, and the map is redrawn sharp where it ended up. */
+const SETTLE_MS = 90;
 /** How long a tween to somewhere else on the map takes. */
 const TWEEN_MS = 420;
 /** Two taps closer together than this, and nearer than DOUBLE_SLOP, mean zoom in. */
@@ -154,10 +169,19 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
   // of the panel, and where the map is, from here rather than closing over them.
   const aspectRef = useRef(aspect);
   aspectRef.current = aspect;
+  // `view` is what React has drawn. While the map is moving, where it actually is lives in
+  // viewRef, and the drawing is slid and scaled to match with a CSS transform (see setLive).
   const viewRef = useRef(view);
-  viewRef.current = view;
+  const drawnRef = useRef(view);
+  drawnRef.current = view;
   const sizeRef = useRef(size);
   sizeRef.current = size;
+  const layerRef = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const marksRef = useRef<SVGSVGElement>(null);
+  const markEls = useRef<SVGGElement[]>([]);
+  // Where the open country's card hangs, in panel pixels of the drawn view, so it can ride along.
+  const popAnchor = useRef<Point | null>(null);
 
   useEffect(() => {
     const el = boxRef.current;
@@ -170,17 +194,84 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
     return () => observer.disconnect();
   }, []);
 
+  /** Draw the map where it is now: the one expensive step, done only once it has stopped. */
+  const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const commit = useCallback(() => {
+    if (commitTimer.current) clearTimeout(commitTimer.current);
+    commitTimer.current = null;
+    if (viewRef.current !== drawnRef.current) setView(viewRef.current);
+  }, []);
+  useEffect(() => () => void (commitTimer.current && clearTimeout(commitTimer.current)), []);
+
+  /**
+   * Slide and scale the drawn map to where it is now. The layer is composited, so this costs the
+   * browser no layout, no paint and no raster — which is what keeps a zoom smooth on a phone.
+   */
+  const placeLayer = useCallback(() => {
+    const layer = layerRef.current;
+    const { w: pw, h: ph } = sizeRef.current;
+    if (!layer || !pw) return;
+    const d = drawnRef.current;
+    const l = viewRef.current;
+    const s = d.w / l.w;
+    const tx = ((d.x - l.x) / l.w) * pw;
+    const ty = ((d.y - l.y) / l.h) * ph;
+    const still = Math.abs(s - 1) < 1e-6 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01;
+    layer.style.transform = still ? "" : `translate3d(${tx}px, ${ty}px, 0) scale(${s})`;
+    // Each dot and name rides with its country without being scaled: s·q + t, from its drawn spot.
+    for (const g of markEls.current) {
+      const qx = Number(g.dataset.qx);
+      const qy = Number(g.dataset.qy);
+      g.setAttribute("transform", `translate(${s * qx + tx} ${s * qy + ty})`);
+    }
+    const pop = popRef.current;
+    const a = popAnchor.current;
+    if (pop) pop.style.transform = still || !a ? "" : `translate3d(${(s - 1) * a.x + tx}px, ${(s - 1) * a.y + ty}px, 0)`;
+  }, []);
+
+  // Once React has drawn a new view, the transform that stood in for it comes off in the same frame.
+  useLayoutEffect(() => {
+    markEls.current = Array.from(marksRef.current?.querySelectorAll<SVGGElement>("g[data-qx]") ?? []);
+    placeLayer();
+  });
+
+  /**
+   * Every frame of movement lands here. The map is redrawn only once it has been still for a
+   * moment, or sooner if it has moved past the margin drawn around it or zoomed in far enough to
+   * go soft.
+   */
+  const setLive = useCallback(
+    (next: View) => {
+      viewRef.current = next;
+      const d = drawnRef.current;
+      const s = d.w / next.w;
+      const covered =
+        next.x >= d.x - OVERSCAN * d.w &&
+        next.y >= d.y - OVERSCAN * d.h &&
+        next.x + next.w <= d.x + (1 + OVERSCAN) * d.w &&
+        next.y + next.h <= d.y + (1 + OVERSCAN) * d.h;
+      if (!covered || s > MAX_STRETCH) return commit();
+      placeLayer();
+      if (commitTimer.current) clearTimeout(commitTimer.current);
+      commitTimer.current = setTimeout(commit, SETTLE_MS);
+    },
+    [commit, placeLayer],
+  );
+
   useEffect(() => {
-    if (!touched.current && size.w > 0) setView(fitRegion(EUROPE, size.w / size.h));
+    if (touched.current || !size.w) return;
+    const fit = fitRegion(EUROPE, size.w / size.h);
+    viewRef.current = fit;
+    setView(fit);
   }, [size]);
 
-  // Anything still moving the map: a flick running out, or a tween on its way somewhere.
+  // Anything still moving the map: a flick running out, a tween, or a zoom gliding in.
   const motion = useRef<number | null>(null);
   /**
-   * A zoom in progress: the width it is heading for, and the point of the world that stays put
-   * under the cursor (or the middle of the map) while it gets there.
+   * A zoom in progress, as a spring on the log of the map's width: where it is heading, how fast
+   * it is going, and the point of the world that stays put under the cursor while it gets there.
    */
-  const glide = useRef<{ w: number; anchor: Point; f: Point } | null>(null);
+  const glide = useRef<{ target: number; speed: number; anchor: Point; f: Point; direct: boolean } | null>(null);
   const stop = useCallback(() => {
     if (motion.current !== null) cancelAnimationFrame(motion.current);
     motion.current = null;
@@ -192,10 +283,13 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
    * Every move goes through here, and always as "from where we are, go there". Two wheel notches
    * in one frame then compound properly instead of the second undoing the first.
    */
-  const move = useCallback((next: View | ((from: View) => View)) => {
-    touched.current = true;
-    setView((from) => clampView(typeof next === "function" ? next(from) : next, aspectRef.current));
-  }, []);
+  const move = useCallback(
+    (next: View | ((from: View) => View)) => {
+      touched.current = true;
+      setLive(clampView(typeof next === "function" ? next(viewRef.current) : next, aspectRef.current));
+    },
+    [setLive],
+  );
 
   /** Go somewhere else on the map over time rather than cutting to it. */
   const flyTo = useCallback(
@@ -207,12 +301,13 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       const step = () => {
         const p = Math.min(1, (performance.now() - start) / ms);
         // Ease out: quick off the mark, settling rather than stopping.
-        setView(tween(from, to, 1 - Math.pow(1 - p, 3), aspectRef.current));
+        setLive(tween(from, to, 1 - Math.pow(1 - p, 3), aspectRef.current));
         motion.current = p < 1 ? requestAnimationFrame(step) : null;
+        if (p >= 1) commit();
       };
       motion.current = requestAnimationFrame(step);
     },
-    [stop],
+    [stop, setLive, commit],
   );
 
   // Flying to a country the list picked. The count, not the code, is what re-triggers it, so
@@ -227,11 +322,13 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
 
   /**
    * Zoom about a point on screen, the anchor staying under it. The factor is applied to where the
-   * zoom is heading rather than to where the map is right now, so notches arriving faster than
-   * the map can follow add up instead of being lost, and the map then eases there continuously.
+   * zoom is heading rather than to where the map is right now, so notches arriving faster than the
+   * map can follow add up. `direct` input (a trackpad, which already sends a stream of tiny steps)
+   * is followed exactly, frame by frame; a mouse notch or a button is eased in by a spring, which
+   * carries its speed from one notch into the next instead of lurching at each.
    */
   const zoomAt = useCallback(
-    (factor: number, client: Point) => {
+    (factor: number, client: Point, direct = false) => {
       const el = boxRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
@@ -241,10 +338,11 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       // A flick or a tween still under way gives up to the zoom; a zoom already gliding keeps going.
       if (!running) stop();
       touched.current = true;
-      // Whatever is under the pointer now is what stays under it. Taking it from the map as drawn
+      // Whatever is under the pointer now is what stays under it. Taking it from the map as it is
       // (not from the target) means moving the pointer mid-glide never makes the map jump.
       const anchor = { x: from.x + f.x * from.w, y: from.y + f.y * from.h };
-      glide.current = { w: zoomedWidth((running?.w ?? from.w) * factor), anchor, f };
+      const target = Math.log(zoomedWidth(Math.exp(running?.target ?? Math.log(from.w)) * factor));
+      glide.current = { target, speed: running?.speed ?? 0, anchor, f, direct };
       if (running) return;
 
       let previous = performance.now();
@@ -252,17 +350,25 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
         const g = glide.current;
         if (!g) return;
         const now = performance.now();
-        const dt = Math.min(now - previous, 48);
+        let dt = Math.min(now - previous, 50) / 1000;
         previous = now;
-        const v = viewRef.current;
-        // Ease the width geometrically, so zooming in and out feel the same speed.
-        const left = Math.log(g.w / v.w);
-        const done = Math.abs(left) < 0.002;
-        const w = done ? g.w : v.w * Math.exp(left * (1 - Math.exp(-dt / GLIDE_MS)));
+        let z = Math.log(viewRef.current.w);
+        if (g.direct) {
+          z = g.target;
+          g.speed = 0;
+        } else {
+          // A critically damped spring, stepped finely enough to stay stable on a slow frame.
+          while (dt > 0) {
+            const h = Math.min(dt, 0.008);
+            g.speed += (GLIDE_SPRING * GLIDE_SPRING * (g.target - z) - 2 * GLIDE_SPRING * g.speed) * h;
+            z += g.speed * h;
+            dt -= h;
+          }
+        }
+        const done = g.direct || (Math.abs(g.target - z) < 0.001 && Math.abs(g.speed) < 0.02);
+        const w = Math.exp(done ? g.target : z);
         const h = w / aspectRef.current;
-        const next = clampView({ x: g.anchor.x - g.f.x * w, y: g.anchor.y - g.f.y * h, w, h }, aspectRef.current);
-        viewRef.current = next;
-        setView(next);
+        setLive(clampView({ x: g.anchor.x - g.f.x * w, y: g.anchor.y - g.f.y * h, w, h }, aspectRef.current));
         if (done) {
           glide.current = null;
           motion.current = null;
@@ -270,7 +376,7 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       };
       motion.current = requestAnimationFrame(step);
     },
-    [stop],
+    [stop, setLive],
   );
 
   // ---------- Pan, pinch and flick ----------
@@ -390,9 +496,12 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       // deltaY arrives in pixels, lines or pages depending on the browser, and a trackpad pinch
       // comes through as a small delta with ctrl held.
       let px = e.deltaY * (WHEEL_UNIT[e.deltaMode] ?? 1);
+      // A trackpad sends a stream of small steps and wants following exactly; a mouse wheel sends
+      // big notches, which the spring smooths into one movement.
+      const direct = e.ctrlKey || (e.deltaMode === 0 && Math.abs(px) < WHEEL_STEP_PX);
       if (e.ctrlKey) px *= PINCH_BOOST;
       px = Math.max(-WHEEL_MAX_PX, Math.min(WHEEL_MAX_PX, px));
-      zoomAt(Math.exp(px * WHEEL_ZOOM), { x: e.clientX, y: e.clientY });
+      zoomAt(Math.exp(px * WHEEL_ZOOM), { x: e.clientX, y: e.clientY }, direct);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -465,7 +574,8 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
   );
 
   const perPx = size.w ? view.w / size.w : 1;
-  const dotR = perPx * 7;
+  /** A point of the world in panel pixels, as the map is drawn. */
+  const toScreen = (x: number, y: number) => ({ x: (x - view.x) / perPx, y: (y - view.y) / perPx });
   const stripe = view.w / 55;
   const zoomedIn = view.w < MAP_WIDTH / 3.5;
 
@@ -479,7 +589,7 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
     return visits
       .filter((v) => v.status === "now" && COUNTRY_PATHS[v.code])
       .map((v) => ({ code: v.code, d: COUNTRY_PATHS[v.code], area: BY_CODE.get(v.code)?.area ?? 0 }))
-      .map((v) => ({ ...v, fade: Math.min(1, ((v.area * size.w * size.w) / (view.w * view.w)) / 1200) }))
+      .map((v) => ({ ...v, fade: Math.min(1, (v.area * size.w * size.w) / (view.w * view.w) / 1200) }))
       .filter((v) => v.fade > 0.04);
   }, [visits, view.w, size.w]);
 
@@ -541,18 +651,23 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
     const above = top > size.h * 0.45;
     return {
       docked: false as const,
+      anchor: { x: left, y: top },
       w,
       left: Math.min(Math.max(left - w / 2, 8), size.w - w - 8),
       above,
       offset: above ? Math.max(8, size.h - top + 14) : Math.max(8, top + 14),
     };
   }, [selected, view, size]);
+  popAnchor.current = placement && !placement.docked ? placement.anchor : null;
+
+  // The drawing reaches OVERSCAN past the panel on every side, in the viewBox and on screen alike.
+  const over = `${-OVERSCAN * 100}%`;
+  const across = `${(1 + 2 * OVERSCAN) * 100}%`;
 
   return (
     <div className="wm" ref={boxRef}>
-      <svg
-        className="wm-svg"
-        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
+      <div
+        className="wm-stage"
         role="group"
         aria-label="Map of the countries on this trip. Drag to move it, pinch or scroll to zoom."
         tabIndex={0}
@@ -562,43 +677,65 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
         onPointerCancel={onPointerUp}
         onKeyDown={onKeyDown}
       >
-        <defs>
-          {/* Ideas are hatched here exactly as they are on the calendar. */}
-          <pattern id="wm-idea" width={stripe} height={stripe} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-            <rect width={stripe} height={stripe} className="wm-idea-bg" />
-            <rect width={stripe / 2} height={stripe} className="wm-idea-fg" />
-          </pattern>
-        </defs>
-        {outlines}
-        <g className="wm-now" aria-hidden="true">
-          {hereNow.map((v) => (
-            <path key={v.code} d={v.d} style={{ opacity: v.fade }} />
-          ))}
-        </g>
-        <g>
+        <div className="wm-layer" ref={layerRef}>
+          <svg
+            className="wm-svg"
+            style={{ left: over, top: over, width: across, height: across }}
+            viewBox={`${view.x - OVERSCAN * view.w} ${view.y - OVERSCAN * view.h} ${view.w * (1 + 2 * OVERSCAN)} ${view.h * (1 + 2 * OVERSCAN)}`}
+          >
+            <defs>
+              {/* Ideas are hatched here exactly as they are on the calendar. */}
+              <pattern id="wm-idea" width={stripe} height={stripe} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width={stripe} height={stripe} className="wm-idea-bg" />
+                <rect width={stripe / 2} height={stripe} className="wm-idea-fg" />
+              </pattern>
+            </defs>
+            {outlines}
+            <g className="wm-now" aria-hidden="true">
+              {hereNow.map((v) => (
+                <path key={v.code} d={v.d} style={{ opacity: v.fade }} />
+              ))}
+            </g>
+          </svg>
+        </div>
+
+        {/* Dots and names sit on top in screen pixels, so they keep their size while the map under
+          them is scaled mid-zoom; each one only slides with the country it belongs to. */}
+        <svg className="wm-marks" ref={marksRef} aria-hidden="true">
           {visits.map((v) => {
             const c = BY_CODE.get(v.code);
             if (!c || (c.area >= DOT_BELOW && COUNTRY_PATHS[c.code])) return null;
+            const q = toScreen(c.x, c.y);
             return (
-              <circle key={v.code} cx={c.x} cy={c.y} r={dotR} className={`wm-dot v-${v.status}${selected === v.code ? " on" : ""}`} onClick={() => tap(v.code)}>
-                <title>{c.name}</title>
-              </circle>
+              <g key={v.code} data-qx={q.x} data-qy={q.y} transform={`translate(${q.x} ${q.y})`}>
+                <circle r={7} className={`wm-dot v-${v.status}${selected === v.code ? " on" : ""}`} onClick={() => tap(v.code)}>
+                  <title>{c.name}</title>
+                </circle>
+              </g>
             );
           })}
-        </g>
-        <g>
-          {labels.map(({ c, x, y, size, visited }) => (
-            <text key={c.code} x={x} y={y} className={`wm-label${visited ? "" : " faint"}`} style={{ fontSize: size }}>
-              {c.name}
-            </text>
-          ))}
-        </g>
-      </svg>
+          {labels.map(({ c, x, y, size, visited }) => {
+            const q = toScreen(x, y);
+            return (
+              <g key={c.code} data-qx={q.x} data-qy={q.y} transform={`translate(${q.x} ${q.y})`}>
+                <text className={`wm-label${visited ? "" : " faint"}`} style={{ fontSize: size / perPx }}>
+                  {c.name}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
 
       {popup && placement && (
         <div
+          ref={popRef}
           className={placement.docked ? "wm-pop-wrap docked" : `wm-pop-wrap ${placement.above ? "above" : "below"}`}
-          style={placement.docked ? undefined : { left: placement.left, width: placement.w, [placement.above ? "bottom" : "top"]: placement.offset }}
+          style={
+            placement.docked
+              ? undefined
+              : { left: placement.left, width: placement.w, [placement.above ? "bottom" : "top"]: placement.offset }
+          }
         >
           {popup}
         </div>
@@ -608,7 +745,12 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
         <button className="btn small" onClick={() => flyTo(fitRegion(EUROPE, aspect))} title="Back to Europe">
           Europe
         </button>
-        <button className="btn small" onClick={() => flyTo(fitVisits(visits, aspect))} disabled={!visits.length} title="Fit every country with a trip on it">
+        <button
+          className="btn small"
+          onClick={() => flyTo(fitVisits(visits, aspect))}
+          disabled={!visits.length}
+          title="Fit every country with a trip on it"
+        >
           My trips
         </button>
         <button className="btn small" onClick={() => flyTo({ x: 0, y: 0, w: MAP_WIDTH, h: MAP_WIDTH / aspect })} title="The whole world">
