@@ -576,7 +576,6 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
   const perPx = size.w ? view.w / size.w : 1;
   /** A point of the world in panel pixels, as the map is drawn. */
   const toScreen = (x: number, y: number) => ({ x: (x - view.x) / perPx, y: (y - view.y) / perPx });
-  const stripe = view.w / 55;
   const zoomedIn = view.w < MAP_WIDTH / 3.5;
 
   /**
@@ -683,13 +682,6 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
             style={{ left: over, top: over, width: across, height: across }}
             viewBox={`${view.x - OVERSCAN * view.w} ${view.y - OVERSCAN * view.h} ${view.w * (1 + 2 * OVERSCAN)} ${view.h * (1 + 2 * OVERSCAN)}`}
           >
-            <defs>
-              {/* Ideas are hatched here exactly as they are on the calendar. */}
-              <pattern id="wm-idea" width={stripe} height={stripe} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width={stripe} height={stripe} className="wm-idea-bg" />
-                <rect width={stripe / 2} height={stripe} className="wm-idea-fg" />
-              </pattern>
-            </defs>
             {outlines}
             <g className="wm-now" aria-hidden="true">
               {hereNow.map((v) => (

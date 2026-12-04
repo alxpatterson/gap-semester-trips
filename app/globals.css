@@ -7,6 +7,8 @@
   --good: #A3D9C0; --warn: #F0CDA0; --bad: #F3B6AF;
   /* The map's own ground: sea cool enough to read as water beside the warm neutral everywhere else. */
   --map-sea: #E3EAEF; --map-land: #DDD7CF;
+  /* An idea is a faint wash of the weekend orange over bare land: there, but not yet a plan. */
+  --map-idea: color-mix(in srgb, var(--k-weekend) 55%, var(--map-land));
   --tint-ink: #2B241F;   /* text on a solid pastel, dark in both modes */
   --link: #2F6B55;       /* the accent where it has to read as text */
   --alert: #B5564E;      /* over budget, delete — soft but readable */
@@ -28,6 +30,7 @@
     --k-base: #9FD9BE; --k-weekend: #EDC79A; --k-travel: #A8C3E8; --k-other: #CFC7BF; --k-event: #D4BCE6;
     --good: #9FD9BE; --warn: #EDC79A; --bad: #F0B0A9;
     --map-sea: #141A20; --map-land: #35302A;
+    --map-idea: color-mix(in srgb, var(--k-weekend) 40%, var(--map-land));
     --link: #9FD9BE;
     --alert: #E79A93;
     --tint: 24%;
@@ -302,7 +305,7 @@ a { color: var(--link); }
 .map-search-list .sw { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--map-land); }
 .map-search-list .sw.v-been, .map-search-list .sw.v-now { background: var(--k-base); }
 .map-search-list .sw.v-booked { background: var(--k-travel); }
-.map-search-list .sw.v-idea { background: repeating-linear-gradient(135deg, var(--k-weekend) 0 3px, var(--map-land) 3px 5px); }
+.map-search-list .sw.v-idea { background: var(--map-idea); }
 .map-search-list li.map-search-none { cursor: default; color: var(--muted); }
 /* Lead with the numbers, the way a travel map app does — how much of the world, not a legend. */
 .map-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 4px 6px 10px; }
@@ -377,16 +380,14 @@ a { color: var(--link); }
 /* Where you are today is outlined in ink, which reads against the pastel in either theme. It is
    drawn as its own layer over the fills (see .wm-now) so a neighbour can't paint across it. */
 .wm-country.v-booked { fill: var(--k-travel); }
-.wm-country.v-idea { fill: url(#wm-idea); }
+.wm-country.v-idea { fill: var(--map-idea); }
 .wm-country.on { stroke: var(--ink); stroke-width: 2; }
 .wm-now path { fill: none; stroke: var(--ink); stroke-width: 1.6; vector-effect: non-scaling-stroke; pointer-events: none; }
-.wm-idea-bg { fill: var(--map-land); }
-.wm-idea-fg { fill: var(--k-weekend); }
 
 /* Countries too small to tap — Monaco, Singapore, Malta — get a dot instead of an outline. */
 .wm-dot { stroke: var(--surface); stroke-width: 1.5; vector-effect: non-scaling-stroke; fill: var(--k-base); }
 .wm-dot.v-booked { fill: var(--k-travel); }
-.wm-dot.v-idea { fill: var(--k-weekend); }
+.wm-dot.v-idea { fill: var(--map-idea); }
 .wm-dot.v-now, .wm-dot.on { stroke: var(--ink); stroke-width: 2; }
 /* Every country is named. The ones with a trip on them read first; the rest sit back so they
    place the map without competing with it. The halo keeps both legible over any fill. */
@@ -402,10 +403,10 @@ a { color: var(--link); }
 .wm-zoom { display: inline-flex; gap: 4px; }
 .wm-zoom .btn { width: 32px; text-align: center; padding-inline: 0; font-weight: 700; }
 
-/* The legend reuses the calendar's swatch; the key for ideas is hatched like an idea on the grid. */
+/* The legend reuses the calendar's swatch; the key for ideas is the same faint orange as the map. */
 .legend .wm-key { width: 14px; height: 10px; border-radius: 1px; display: inline-block; background: var(--k-base); }
 .legend .wm-key.v-booked { background: var(--k-travel); }
-.legend .wm-key.v-idea { background: repeating-linear-gradient(135deg, var(--k-weekend) 0 4px, var(--map-land) 4px 7px); }
+.legend .wm-key.v-idea { background: var(--map-idea); }
 .legend .wm-key.v-now { background: var(--k-base); box-shadow: 0 0 0 1.5px var(--ink) inset; }
 .map-note { margin-top: 12px; }
 
