@@ -396,7 +396,13 @@ a { color: var(--link); }
 /* A name that has just found room fades in, so zooming doesn't make labels blink on. */
 .wm-label { animation: wm-label-in .22s ease-out; }
 @keyframes wm-label-in { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .wm-label { animation: none; } }
+/* Cities, as the map is zoomed into: a small dot and a quieter name than a country's. A capital
+   is a ringed dot, as in an atlas. They take no taps, so a tap on a city still opens its country. */
+.wm-city { fill: var(--muted); stroke: var(--surface); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
+.wm-city.capital { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
+.wm-city-label { fill: var(--ink); font-family: var(--display); font-weight: 500; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; animation: wm-label-in .22s ease-out; }
+.wm-city-label.left { text-anchor: end; }
+@media (prefers-reduced-motion: reduce) { .wm-label, .wm-city-label { animation: none; } }
 
 .wm-tools { position: absolute; left: 8px; bottom: 8px; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; }
 .wm-tools .btn { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(6px); box-shadow: var(--shadow-sm); }

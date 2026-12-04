@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COUNTRIES, MAP_HEIGHT, MAP_WIDTH, projectLonLat, type Country } from "@/lib/countries";
 import { COUNTRY_PATHS } from "@/lib/world-map";
+import { CITIES } from "@/lib/cities";
 import type { CountryVisit } from "@/lib/places";
 
 /**
@@ -40,6 +41,24 @@ const TOOLBAR_PX = 50;
 const MAX_LABELS = 70;
 /** Hanken Grotesk bold, as a fraction of the font size — close enough to reserve space with. */
 const CHAR_WIDTH = 0.56;
+/**
+ * Cities come in as the map is zoomed into, the way an atlas fills in: capitals and the biggest
+ * cities first, then every city of a million, then the rest. Zoom is how many times the whole
+ * world fits across the panel; the map opens on Europe at about 7.
+ */
+const CITY_ZOOM = { big: 2.5, million: 5, rest: 8 };
+/** Cities named at once, on top of the countries. */
+const MAX_CITIES = 45;
+/** A city's name, in CSS pixels. Smaller than a country's, so the two never read as the same thing. */
+const CITY_FONT = 10.5;
+
+/** Every city's spot on the map, worked out once. */
+const CITY_POINTS = CITIES.map((c) => {
+  const { x, y } = projectLonLat(c.lon, c.lat);
+  const zoom = c.capital || c.pop >= 5_000_000 ? CITY_ZOOM.big : c.pop >= 1_000_000 ? CITY_ZOOM.million : CITY_ZOOM.rest;
+  return { ...c, x, y, zoom };
+});
+
 /** A tap that travelled further than this was a drag, and must not open the country under it. */
 const TAP_SLOP = 8;
 
@@ -600,7 +619,7 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
    * the way an atlas does, rather than printing 234 names on top of each other.
    */
   const labels = useMemo(() => {
-    if (!size.w) return [];
+    if (!size.w) return { countries: [], cities: [] };
     const px = view.w / size.w;
     const r = px * 7;
     // The buttons along the bottom are the first thing on the map, so nothing is placed under
@@ -632,7 +651,28 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       seen.push(box);
       out.push({ c, x, y, size, visited });
     }
-    return out;
+
+    // Then cities, in the room the countries left: the ones in a country with a trip on it first,
+    // then capitals and the biggest. The name hangs to the right of its dot, or to the left where
+    // it would run off the edge.
+    const zoom = MAP_WIDTH / view.w;
+    const cities: { key: string; name: string; x: number; y: number; capital: boolean; left: boolean }[] = [];
+    const font = px * CITY_FONT;
+    const nearby = CITY_POINTS.filter(
+      (c) => zoom >= c.zoom && c.x >= view.x && c.x <= view.x + view.w && c.y >= view.y && c.y <= view.y + view.h,
+    ).sort((a, b) => Number(statuses.has(b.code)) - Number(statuses.has(a.code)));
+    for (const c of nearby) {
+      if (cities.length >= MAX_CITIES) break;
+      const width = c.name.length * font * CHAR_WIDTH * LABEL_GAP;
+      const left = c.x + px * 6 + width > view.x + view.w;
+      const box = left
+        ? { x1: c.x - px * 6 - width, x2: c.x + px * 4, y1: c.y - font * 0.7, y2: c.y + font * 0.7 }
+        : { x1: c.x - px * 4, x2: c.x + px * 6 + width, y1: c.y - font * 0.7, y2: c.y + font * 0.7 };
+      if (seen.some((p) => box.x1 < p.x2 && box.x2 > p.x1 && box.y1 < p.y2 && box.y2 > p.y1)) continue;
+      seen.push(box);
+      cities.push({ key: `${c.code}-${c.name}`, name: c.name, x: c.x, y: c.y, capital: c.capital, left });
+    }
+    return { countries: out, cities };
   }, [view, size, statuses, zoomedIn]);
 
   /**
@@ -706,7 +746,18 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
               </g>
             );
           })}
-          {labels.map(({ c, x, y, size, visited }) => {
+          {labels.cities.map(({ key, name, x, y, capital, left }) => {
+            const q = toScreen(x, y);
+            return (
+              <g key={key} data-qx={q.x} data-qy={q.y} transform={`translate(${q.x} ${q.y})`}>
+                <circle r={capital ? 3.2 : 2.4} className={`wm-city${capital ? " capital" : ""}`} />
+                <text className={`wm-city-label${left ? " left" : ""}`} x={left ? -6 : 6} dy="0.35em" style={{ fontSize: CITY_FONT }}>
+                  {name}
+                </text>
+              </g>
+            );
+          })}
+          {labels.countries.map(({ c, x, y, size, visited }) => {
             const q = toScreen(x, y);
             return (
               <g key={c.code} data-qx={q.x} data-qy={q.y} transform={`translate(${q.x} ${q.y})`}>

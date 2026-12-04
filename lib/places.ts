@@ -1,6 +1,7 @@
 import { dayNum, tripEnd } from "./logic";
 import type { CountryMark, MarkKind, Trip } from "./types";
 import { COUNTRIES } from "./countries";
+import { MAJOR_CITIES } from "./city-names";
 
 /**
  * Working out which country a trip is in, from what was typed in its Where box.
@@ -247,6 +248,9 @@ export function normalize(text: string) {
 const SHOWN = new Map<string, string>();
 
 /** Every name the gazetteer knows, longest first so "new jersey" beats "jersey". */
+/** Names only the generated city list knows, which count in a Where box and never in a title. */
+const MAJOR_ONLY = new Set<string>();
+
 const INDEX: Map<string, string> = (() => {
   const index = new Map<string, string>();
   // Countries first and cities after, so that a country's own name always wins a collision.
@@ -260,6 +264,15 @@ const INDEX: Map<string, string> = (() => {
   for (const [code, list] of Object.entries(ALIASES)) for (const name of list.split(",")) add(name, code);
   for (const shape of COUNTRIES) add(shape.name, shape.code);
   for (const [code, list] of Object.entries(CITIES)) for (const name of list.split(",")) add(name, code);
+  // The generated list of every country's major cities goes last, so the hand-written names above
+  // win wherever the two disagree, and what it adds counts only in a Where box: it was picked by
+  // population, not read over for words like "Bello" or "Mansa" that a title might use.
+  for (const [code, list] of Object.entries(MAJOR_CITIES))
+    for (const name of list.split(",")) {
+      const key = normalize(name);
+      if (key && !index.has(key)) MAJOR_ONLY.add(key);
+      add(name, code);
+    }
   return index;
 })();
 
@@ -286,7 +299,7 @@ export function countriesIn(text: string, where = false): string[] {
     for (let n = Math.min(LONGEST, words.length - i); n >= 1 && !matched; n--) {
       const phrase = words.slice(i, i + n).join(" ");
       const code = INDEX.get(phrase);
-      if (!code || (!where && ONLY_IN_WHERE.has(phrase))) continue;
+      if (!code || (!where && (ONLY_IN_WHERE.has(phrase) || MAJOR_ONLY.has(phrase)))) continue;
       if (!found.includes(code)) found.push(code);
       matched = n;
     }

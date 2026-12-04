@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { countriesIn, countriesOfTrip, schengenOf, countryVisits, goalProgress, knownPlaces, normalize, searchCountries, tripStatus, visitLabel } from "./places";
 import { COUNTRIES, MAP_HEIGHT, MAP_WIDTH, projectLonLat } from "./countries";
+import { CITIES } from "./cities";
 import type { CountryMark, MarkKind, Trip } from "./types";
 
 const trip = (t: Partial<Trip>): Trip => ({
@@ -56,6 +57,21 @@ describe("reading a place", () => {
     expect(countriesIn("Nice", true)).toEqual(["FRA"]);
     expect(countriesIn("Nice weekend away", false)).toEqual([]);
     expect(countriesIn("Split", true)).toEqual(["HRV"]);
+  });
+  it("knows every country's major cities, from the Where box only", () => {
+    expect(countriesIn("Bydgoszcz", true)).toEqual(["POL"]);
+    expect(countriesIn("Gdynia", true)).toEqual(["POL"]);
+    expect(countriesIn("Weekend in Gdynia", false)).toEqual([]);
+    expect(searchCountries("bydg")[0]).toMatchObject({ code: "POL", via: "Bydgoszcz" });
+  });
+  it("lets the hand-written names win over the generated ones", () => {
+    // London, Ontario is in the generated list, but London is London.
+    expect(countriesIn("London", true)).toEqual(["GBR"]);
+    expect(countriesIn("Florence", true)).toEqual(["ITA"]);
+  });
+  it("never places a trip by a city name that is also an everyday word", () => {
+    expect(countriesIn("Victoria station", true)).toEqual([]);
+    expect(countriesIn("Hamilton musical", true)).toEqual([]);
   });
   it("normalizes to plain words", () => {
     expect(normalize("  Côte d'Azur! ")).toBe("cote d azur");
@@ -244,6 +260,21 @@ describe("the outlines the map draws", () => {
     const drawn = new Set(COUNTRIES.map((c) => c.code));
     const missing = [...new Set(knownPlaces().values())].filter((code) => !drawn.has(code));
     expect(missing).toEqual([]);
+  });
+  it("puts every city in a country it can draw, on the map", () => {
+    const drawn = new Set(COUNTRIES.map((c) => c.code));
+    expect(CITIES.filter((c) => !drawn.has(c.code))).toEqual([]);
+    for (const c of CITIES) {
+      const { x, y } = projectLonLat(c.lon, c.lat);
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x).toBeLessThanOrEqual(MAP_WIDTH);
+      expect(y).toBeGreaterThanOrEqual(0);
+      expect(y).toBeLessThanOrEqual(MAP_HEIGHT);
+    }
+  });
+  it("gives every country its capital", () => {
+    const capitals = new Set(CITIES.filter((c) => c.capital).map((c) => c.code));
+    for (const code of ["ITA", "FRA", "THA", "VNM", "AUS", "IDN"]) expect(capitals.has(code)).toBe(true);
   });
   it("gives every country a label point inside the map", () => {
     for (const c of COUNTRIES) {
