@@ -11,7 +11,7 @@
  *
  * Pure, like lib/ics.ts: the route at app/sheet/[token] does the reading.
  */
-import { DOWS, scheduleDays, scheduleSpan, weekday } from "./logic";
+import { DOWS_LONG, scheduleDays, scheduleSpan, weekday } from "./logic";
 import type { Booking, BookingStatus, BookingType, Task, Trip, TripStatus } from "./types";
 
 type Cell = string | number | boolean | null | undefined;
@@ -35,7 +35,6 @@ export const SECTION = {
   trips: { title: "Trips", first: "Trip" },
   bookings: { title: "Bookings", first: "Booking" },
   tasks: { title: "To-dos", first: "Task" },
-  days: { title: "Days", first: "Date" },
 } as const;
 
 const TRIP_STATUS: Record<TripStatus, string> = { idea: "Idea", planned: "Planned", booked: "Booked" };
@@ -136,12 +135,14 @@ export function sheetCsv(input: {
 }
 
 /**
- * The plan one day per row, for a second tab: /sheet/<token>.csv?view=days. Same token, same title
- * line, then a Days block whose columns follow the trips block where they can: A the day, B the
- * trip you're on, C where, D its status, E–G that day's transport, where you sleep that night, and
- * food & events, H anything else. Every day of the plan gets a row, gaps included, so it reads as a
- * schedule.
+ * The plan one day per row, for the sheet's "Schedule (from app)" tab: /sheet/<token>.csv?view=days,
+ * read into B1. Laid out like the hand-made Schedule tab beside it: a title line, a header row, then
+ * every day of the plan, gaps included — B the weekday, C the date (m/d/yy, which the sheet reads as
+ * a date), D the trip if it's booked, E the trip either way, F where that night is spent, G
+ * activities, H food, I journeys leaving that day. The tab finds the header by DAYS_HEADER[0].
  */
+export const DAYS_HEADER = ["Day of the Week", "Date", "Confirmed Trip", "Trip", "Housing", "Activity", "Food", "Travel"];
+
 export function daysCsv(input: {
   planName: string;
   plan: { start_date?: string | null; end_date?: string | null } | null;
@@ -150,29 +151,25 @@ export function daysCsv(input: {
   updatedAt: string;
 }): string {
   const lines: string[] = [];
-  lines.push(row([input.planName, null, `Copied from the trip app ${input.updatedAt}. Edits made here are overwritten.`]));
-  lines.push("");
-  lines.push(row([SECTION.days.title]));
-  lines.push(
-    row([SECTION.days.first, "Trip", "Where", "Status", "Transportation", "Accommodation", "Food & events", "Other"]),
-  );
+  lines.push(row([`${input.planName}: copied from the trip app ${input.updatedAt}. Edits made here are overwritten.`]));
+  lines.push(row(DAYS_HEADER));
   const span = scheduleSpan(input.plan, input.trips);
   const text = (b: Booking, time = false) =>
-    `${time && b.time ? `${b.time} ` : ""}${b.title}${b.status === "booked" ? "" : ` (${label(BOOKING_STATUS, b.status).toLowerCase()})`}`;
+    `${b.title}${b.status === "booked" ? "" : ` (${label(BOOKING_STATUS, b.status).toLowerCase()})`}${time && b.time ? ` · ${b.time}` : ""}`;
   const join = (bs: Booking[], time = false) => bs.map((b) => text(b, time)).join(" · ");
   if (span)
     for (const d of scheduleDays(input.trips, input.bookings, span)) {
-      const places = [...new Set(d.here.map((t) => t.place).filter(Boolean))];
+      const names = (ts: Trip[]) => ts.map((t) => t.title).join(" / ");
       lines.push(
         row([
-          `${DOWS[weekday(d.day)]} ${dateRange(d.day)}`,
-          d.here.map((t) => t.title).join(" · "),
-          places.join(" · "),
-          d.here[0] ? label(TRIP_STATUS, d.here[0].status) : "",
-          join(d.transport, true),
+          DOWS_LONG[weekday(d.day)],
+          `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8, 10))}/${d.day.slice(2, 4)}`,
+          names(d.here.filter((t) => t.status === "booked")),
+          names(d.here),
           join(d.stay),
-          join(d.food, true),
-          join(d.other, true),
+          join([...d.food.filter((b) => b.type === "activity"), ...d.other], true),
+          join(d.food.filter((b) => b.type === "food"), true),
+          join(d.transport, true),
         ]),
       );
     }

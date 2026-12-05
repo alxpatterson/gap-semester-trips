@@ -106,14 +106,16 @@ describe("daysCsv", () => {
     updatedAt: "now",
   });
   const lines = csv.trim().split("\r\n");
-  it("has a row for every day of the plan, gaps and all", () => {
-    expect(lines[3].startsWith("Date,Trip,Where,Status,")).toBe(true);
-    expect(lines.slice(4).map((l) => l.split(",")[0])).toEqual(["Thu 2/11", "Fri 2/12", "Sat 2/13", "Sun 2/14", "Mon 2/15"]);
+  it("has a header, then a row for every day of the plan, gaps and all", () => {
+    expect(lines[1]).toBe("Day of the Week,Date,Confirmed Trip,Trip,Housing,Activity,Food,Travel");
+    expect(lines.slice(2).map((l) => l.split(",").slice(0, 2).join(" "))).toEqual([
+      "Thursday 2/11/27", "Friday 2/12/27", "Saturday 2/13/27", "Sunday 2/14/27", "Monday 2/15/27",
+    ]);
   });
   it("names the weekend trip rather than the base it sits in, and the night's stay", () => {
-    expect(lines[4]).toBe('Thu 2/11,Florence,"Florence, Italy",Booked,,,,');
-    expect(lines[5]).toBe("Fri 2/12,Rome,Rome,Idea,08:10 Italo,Hotel Roma (to book),,");
-    expect(lines[6]).toBe("Sat 2/13,Rome,Rome,Idea,,Hotel Roma (to book),Vatican,");
-    expect(lines[7]).toBe("Sun 2/14,Rome,Rome,Idea,,,,"); // checked out: that night isn't in the hotel
+    expect(lines[2]).toBe("Thursday,2/11/27,Florence,Florence,,,,");
+    expect(lines[3]).toBe("Friday,2/12/27,,Rome,Hotel Roma (to book),,,Italo · 08:10");
+    expect(lines[4]).toBe("Saturday,2/13/27,,Rome,Hotel Roma (to book),Vatican,,");
+    expect(lines[5]).toBe("Sunday,2/14/27,,Rome,,,,"); // checked out: that night isn't in the hotel
   });
 });
