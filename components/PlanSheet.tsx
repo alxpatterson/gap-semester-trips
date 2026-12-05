@@ -399,7 +399,35 @@ function BookingCell({
   );
 }
 
-/** The plan one day per row. Read-only: a row opens the trip you're on, a booking opens itself. */
+/**
+ * A colour per trip, so a stretch of days on one trip reads as one band: the base always in the
+ * base green, every other trip taking the next of the remaining hues in date order, so two trips
+ * side by side never match. Tokens only, as a wash over the surface so --ink stays readable.
+ */
+const HUES = ["--k-travel", "--k-weekend", "--k-event", "--k-other"];
+function tripColours(trips: Trip[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const wash = (v: string) => `color-mix(in srgb, var(${v}) var(--band-mix), var(--surface))`;
+  let i = 0;
+  for (const t of [...trips].filter((t) => t.start_date).sort((a, b) => a.start_date!.localeCompare(b.start_date!) || a.title.localeCompare(b.title)))
+    out.set(t.id, wash(t.kind === "base" ? "--k-base" : HUES[i++ % HUES.length]));
+  return out;
+}
+
+/** One block per stop, side by side: London | Paris on the day you go from one to the other. */
+function bands(stops: Trip[][], colours: Map<string, string>) {
+  if (!stops.length) return undefined;
+  const n = stops.length;
+  const c = stops.map((alts) => colours.get(alts[0].id) ?? "transparent");
+  if (n === 1) return { background: c[0] };
+  return { background: `linear-gradient(90deg, ${c.map((x, i) => `${x} ${(i / n) * 100}% ${((i + 1) / n) * 100}%`).join(", ")})` };
+}
+
+/**
+ * The plan one day per row. Read-only: a row opens the trip you're on, a booking opens itself.
+ * Days in a row on the same trip share one merged Trip and Where cell in that trip's colour; a day
+ * you move from one trip to another gets its own cell, split into each trip's colour.
+ */
 function DaysTable({
   trips,
   bookings,
@@ -416,12 +444,23 @@ function DaysTable({
   onBooking: (id: string) => void;
 }) {
   const rows = scheduleDays(trips, bookings, range);
+  const colours = tripColours(trips);
+  // How many rows each merged cell spans, keyed by its first row; 0 for rows a cell above covers.
+  const span: number[] = [];
+  const key = (i: number) => (rows[i].stops.length > 1 ? `move-${i}` : rows[i].stops.map((alts) => alts.map((t) => t.id).join("+")).join("|"));
+  for (let i = 0; i < rows.length; ) {
+    let j = i + 1;
+    while (j < rows.length && key(j) === key(i)) j++;
+    span[i] = j - i;
+    for (let k = i + 1; k < j; k++) span[k] = 0;
+    i = j;
+  }
   const todayRef = useRef<HTMLTableRowElement>(null);
   // Start at today rather than the first day of the plan, without moving the page itself.
   useEffect(() => {
     const row = todayRef.current;
     const box = row?.closest(".psheet-days");
-    if (row && box) box.scrollTop = row.offsetTop - row.offsetHeight - 36;
+    if (row && box) box.scrollTop = row.offsetTop - row.offsetHeight - 40;
   }, []);
   const cell = (list: Booking[], time = false) => (
     <td className="c-book">
@@ -435,6 +474,7 @@ function DaysTable({
       </div>
     </td>
   );
+  const places = (alts: Trip[]) => [...new Set(alts.map((t) => t.place).filter(Boolean))].join(" or ");
   return (
     <div className="psheet-scroll psheet-days">
       <table className="psheet days">
@@ -457,10 +497,14 @@ function DaysTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((d) => {
-            const main = d.here.at(-1);
+          {rows.map((d, i) => {
+            const main = d.stops.at(-1)?.[0];
             const wd = weekday(d.day);
             const first = d.day.endsWith("-01") || d.day === range.start;
+            const n = span[i];
+            const style = bands(d.stops, colours);
+            const split = d.stops.length > 1;
+            const gone = n > 0 && rows[i + n - 1].day < today; // a merged cell fades once its last day has passed
             return (
               <tr
                 key={d.day}
@@ -471,20 +515,36 @@ function DaysTable({
                 <td className="c-day">
                   <span className="wd">{DOWS[wd]}</span> {fmtMonthDay(d.day)}
                 </td>
-                <td className={`c-trip ${main ? `k-${main.kind}` : ""}`}>
-                  <div className="tcell">
-                    {d.here.map((t) => (
-                      <button key={t.id} className="ro name" title={`Open ${t.title}`} onClick={() => onTrip(t.id)}>
-                        {t.title}
-                      </button>
-                    ))}
-                  </div>
-                </td>
-                <td className="c-where">
-                  <span className="ro" title={d.here.map((t) => t.place).filter(Boolean).join(" · ")}>
-                    {[...new Set(d.here.map((t) => t.place).filter(Boolean))].join(" · ")}
-                  </span>
-                </td>
+                {n > 0 && (
+                  <td rowSpan={n} className={`c-trip band ${style ? "on" : ""} ${split ? "moving" : ""} ${gone ? "gone" : ""}`} style={style}>
+                    <div className="stops" style={{ gridTemplateColumns: `repeat(${Math.max(1, d.stops.length)}, minmax(0, 1fr))` }}>
+                      {d.stops.map((alts, k) => (
+                        <div key={k} className="stop">
+                          {alts.map((t, a) => (
+                            <span key={t.id}>
+                              {a > 0 && <span className="or"> or </span>}
+                              <button className="ro name" title={`Open ${t.title}`} onClick={() => onTrip(t.id)}>
+                                {t.title}
+                              </button>
+                            </span>
+                          ))}
+                          {split && k < d.stops.length - 1 && <span className="slash" aria-hidden>/</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </td>
+                )}
+                {n > 0 && (
+                  <td rowSpan={n} className={`c-where band ${style ? "on" : ""} ${split ? "moving" : ""} ${gone ? "gone" : ""}`} style={style}>
+                    <div className="stops" style={{ gridTemplateColumns: `repeat(${Math.max(1, d.stops.length)}, minmax(0, 1fr))` }}>
+                      {d.stops.map((alts, k) => (
+                        <span key={k} className="ro stop" title={places(alts)}>
+                          {places(alts)}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                )}
                 {cell(d.transport, true)}
                 {cell(d.stay)}
                 {cell([...d.food, ...d.other], true)}

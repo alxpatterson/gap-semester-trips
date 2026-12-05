@@ -159,13 +159,15 @@ export function daysCsv(input: {
   const join = (bs: Booking[], time = false) => bs.map((b) => text(b, time)).join(" · ");
   if (span)
     for (const d of scheduleDays(input.trips, input.bookings, span)) {
-      const names = (ts: Trip[]) => ts.map((t) => t.title).join(" / ");
+      // A day you move reads "London / Paris"; two ideas for the same days read "Munich or Copenhagen".
+      const names = (keep: (t: Trip) => boolean) =>
+        d.stops.map((alts) => alts.filter(keep).map((t) => t.title).join(" or ")).filter(Boolean).join(" / ");
       lines.push(
         row([
           DOWS_LONG[weekday(d.day)],
           `${Number(d.day.slice(5, 7))}/${Number(d.day.slice(8, 10))}/${d.day.slice(2, 4)}`,
-          names(d.here.filter((t) => t.status === "booked")),
-          names(d.here),
+          names((t) => t.status === "booked"),
+          names(() => true),
           join(d.stay),
           join([...d.food.filter((b) => b.type === "activity"), ...d.other], true),
           join(d.food.filter((b) => b.type === "food"), true),

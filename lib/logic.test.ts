@@ -451,3 +451,35 @@ describe("scheduleSpan", () => {
     expect(scheduleSpan(null, [])).toBeNull();
   });
 });
+
+describe("dayStops", () => {
+  const t = (id: string, kind: "base" | "weekend" | "travel", start_date: string, end_date: string) => ({ id, kind, start_date, end_date });
+  const london = t("london", "travel", "2026-12-31", "2027-01-03");
+  const paris = t("paris", "travel", "2027-01-03", "2027-01-05");
+  const florence = t("florence", "base", "2027-01-05", "2027-03-15");
+  const rome = t("rome", "weekend", "2027-01-14", "2027-01-17");
+  const munich = t("munich", "weekend", "2027-01-14", "2027-01-17");
+  const all = [london, paris, florence, rome];
+  const ids = async (day: string, trips = all) => {
+    const { dayStops } = await import("./logic");
+    return dayStops(trips, day).map((s) => s.map((x) => x.id).join("+")).join(" / ");
+  };
+  it("puts the trip you leave before the one you arrive at", async () => {
+    expect(await ids("2027-01-02")).toBe("london");
+    expect(await ids("2027-01-03")).toBe("london / paris");
+    expect(await ids("2027-01-05")).toBe("paris / florence");
+  });
+  it("shows the base only on the days you leave it or come back", async () => {
+    expect(await ids("2027-01-10")).toBe("florence");
+    expect(await ids("2027-01-14")).toBe("florence / rome");
+    expect(await ids("2027-01-15")).toBe("rome");
+    expect(await ids("2027-01-17")).toBe("rome / florence");
+  });
+  it("keeps two ideas for the same weekend together", async () => {
+    expect(await ids("2027-01-15", [florence, rome, munich])).toBe("rome+munich");
+    expect(await ids("2027-01-14", [florence, rome, munich])).toBe("florence / rome+munich");
+  });
+  it("is empty on a day with no trip", async () => {
+    expect(await ids("2027-04-01")).toBe("");
+  });
+});

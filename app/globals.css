@@ -9,6 +9,7 @@
   --map-sea: #E3EAEF; --map-land: #DDD7CF;
   /* An idea is a faint wash of the weekend orange over bare land: there, but not yet a plan. */
   --map-idea: color-mix(in srgb, var(--k-weekend) 55%, var(--map-land));
+  --band-mix: 62%;
   --tint-ink: #2B241F;   /* text on a solid pastel, dark in both modes */
   --link: #2F6B55;       /* the accent where it has to read as text */
   --alert: #B5564E;      /* over budget, delete — soft but readable */
@@ -28,6 +29,7 @@
     --bg: #17140F; --surface: #221E18; --ink: #F0EBE4; --muted: #A99F96; --line: #332D26; --soft: #2A241D;
     --accent: #9FD9BE; --accent-ink: #15332A;
     --k-base: #9FD9BE; --k-weekend: #EDC79A; --k-travel: #A8C3E8; --k-other: #CFC7BF; --k-event: #D4BCE6;
+    --band-mix: 34%; /* the Days view's trip colour, weaker on a dark ground so --ink stays readable */
     --good: #9FD9BE; --warn: #EDC79A; --bad: #F0B0A9;
     --map-sea: #141A20; --map-land: #35302A;
     --map-idea: color-mix(in srgb, var(--k-weekend) 40%, var(--map-land));
@@ -696,20 +698,34 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet .w-trip { width: 24%; } .psheet .w-dates { width: 118px; } .psheet .w-where { width: 13%; } .psheet .w-status { width: 92px; } .psheet .w-book { width: auto; }
 /* Days: one row per day, in its own scroll box so a season of rows doesn't push the rest of Home away. */
 .psheet-head .tabs.seg { margin-left: 4px; }
-.psheet-days { max-height: min(70vh, 640px); overflow-y: auto; }
-.psheet.days thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
-.psheet.days .w-day { width: 108px; } .psheet.days .w-trip { width: 20%; }
-.psheet.days .c-trip { position: static; background: transparent; }
-.psheet.days .c-day { position: sticky; left: 0; z-index: 1; background: var(--surface); white-space: nowrap; font-weight: 600; padding-left: 22px; }
-.psheet.days .c-day .wd { display: inline-block; width: 2.3em; color: var(--muted); font-weight: 500; }
-.psheet.days td { padding-top: 3px; padding-bottom: 3px; }
-.psheet.days .tcell { display: flex; gap: 2px; min-height: 28px; }
-.psheet.days .tcell .ro.name { font-size: 14.5px; }
+.psheet-days { max-height: min(72vh, 680px); overflow-y: auto; }
+.psheet.days thead th { position: sticky; top: 0; z-index: 3; background: var(--surface); }
+.psheet.days .w-day { width: 108px; } .psheet.days .w-trip { width: 21%; }
+/* Taller rows than Trips: a day is the unit here, and a screen should hold a week or two, not a month. */
+.psheet.days td { height: 54px; padding-top: 6px; padding-bottom: 6px; }
+.psheet.days tr.hoverable td { padding-top: 6px; padding-bottom: 6px; }
+.psheet.days .c-day { position: sticky; left: 0; z-index: 2; background: var(--surface); white-space: nowrap; font-weight: 600; font-size: 15px; padding-left: 22px; }
+.psheet.days .c-day .wd { display: inline-block; width: 2.4em; color: var(--muted); font-weight: 500; }
 .psheet.days tr.wkend td { background: color-mix(in srgb, var(--soft) 55%, var(--surface)); }
+.psheet.days tr.past { opacity: 1; }
+.psheet.days tr.past td:not(.band), .psheet.days td.band.gone { opacity: .7; }
 .psheet.days tr.month td { border-top: 1.5px solid var(--ink); }
 .psheet.days tr.today td { background: color-mix(in srgb, var(--k-base) 30%, var(--surface)); }
+.psheet.days tr.today .c-day { box-shadow: inset 4px 0 0 var(--link); }
 .psheet.days tr.today .c-day .wd { color: var(--ink); }
-.psheet.days tr.hoverable td { padding-top: 3px; padding-bottom: 3px; }
+/* Trip and Where: one merged cell per run of days on a trip, filled with that trip's colour (set inline),
+   split side by side on a day you move. A strip of surface above and below keeps runs apart. */
+.psheet.days td.band { position: static; vertical-align: top; padding: 0; }
+.psheet.days td.band.on { box-shadow: inset 0 2px 0 var(--surface), inset 0 -2px 0 var(--surface); }
+.psheet.days .band .stops { position: sticky; top: 38px; display: grid; align-items: center; min-height: 54px; }
+.psheet.days .band .stop { display: flex; align-items: center; min-width: 0; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.psheet.days .band .stop > span { min-width: 0; display: inline-flex; align-items: center; }
+.psheet.days .band .ro.name { font-size: 15px; color: var(--ink); }
+.psheet.days .band.moving .ro.name { font-size: 14px; }
+.psheet.days .band .or { color: var(--muted); font-size: 13px; padding: 0 2px; }
+.psheet.days .band .slash { margin-left: auto; padding-left: 4px; font-weight: 700; color: color-mix(in srgb, var(--ink) 60%, transparent); }
+.psheet.days .c-where.band .stop { font-size: 14px; }
+.psheet.days tr.hoverable:hover td.band .ro.name { background: transparent; }
 
 /* The trip stays in view while the rest of the row scrolls sideways on a phone. */
 .psheet .c-trip { position: sticky; left: 0; z-index: 1; background: var(--surface); }

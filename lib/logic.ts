@@ -461,7 +461,13 @@ export type DayRow<T, B> = {
   day: string;
   /** Every trip covering the day, base first (as `tripsOn`). */
   trips: T[];
-  /** The trips you're actually on: the weekend or travel leg rather than the base it sits inside. */
+  /**
+   * Where you are through the day, in order: one entry normally, two or three on a day you move —
+   * the trip you leave, then the one you arrive at. Each entry is a list because two trips can be
+   * alternatives for the same days (two ideas for one weekend).
+   */
+  stops: T[][];
+  /** `stops` flattened: the trips you're actually on, the weekend rather than the base around it. */
   here: T[];
   transport: B[]; // journeys leaving that day
   stay: B[]; // where that night is spent: stays checked into on or before the day and out of after it
@@ -486,6 +492,36 @@ export function scheduleSpan(
   return end < start ? { start, end: start } : { start, end };
 }
 
+/**
+ * Where you are on a day, in order. A trip ending that day comes first and one starting that day
+ * last, so London's last day being Paris's first reads London, Paris. A base is the backdrop: it's
+ * left out while a weekend or travel leg covers the whole day, and shows on the day you leave it or
+ * come back to it (Florence, Rome on the Thursday; Rome, Florence on the Sunday). A one-day trip
+ * counts as covering the whole day.
+ */
+export function dayStops<T extends Pick<Trip, "start_date" | "end_date" | "kind">>(trips: T[], day: string): T[][] {
+  const on = tripsOn(trips, day);
+  const pos = (t: T) => {
+    const end = tripEnd(t)!;
+    if (t.start_date! < day && end === day) return "ends";
+    if (t.start_date === day && end > day) return "starts";
+    return "mid";
+  };
+  const away = on.filter((t) => t.kind !== "base");
+  const bases = on.filter((t) => t.kind === "base");
+  const midAway = away.filter((t) => pos(t) === "mid");
+  const order = (a: T, b: T) => a.start_date!.localeCompare(b.start_date!);
+  const group = (list: T[]) => (list.length ? [list.sort(order)] : []);
+  if (midAway.length)
+    // On a weekend all day: the base drops out, but a leg ending or starting inside it still shows.
+    return [...group(away.filter((t) => pos(t) === "ends")), ...group(midAway), ...group(away.filter((t) => pos(t) === "starts"))];
+  return [
+    ...group(on.filter((t) => pos(t) === "ends")),
+    ...group(bases.filter((t) => pos(t) === "mid")),
+    ...group(on.filter((t) => pos(t) === "starts")),
+  ];
+}
+
 /** Every day of `span` as a row, with the trips and bookings that belong on it. Capped at two years. */
 export function scheduleDays<
   T extends Pick<Trip, "start_date" | "end_date" | "kind">,
@@ -497,12 +533,13 @@ export function scheduleDays<
   for (let n = dayNum(span.start); n <= last; n++) {
     const day = fromDayNum(n);
     const on = tripsOn(trips, day);
-    const away = on.filter((t) => t.kind !== "base");
+    const stops = dayStops(trips, day);
     const dated = bookings.filter((b) => b.date);
     rows.push({
       day,
       trips: on,
-      here: away.length ? away : on,
+      stops,
+      here: stops.flat(),
       transport: dated.filter((b) => JOURNEY_TYPES.includes(b.type) && b.date === day).sort(byTime),
       stay: dated.filter((b) => b.type === "stay" && (b.end_date && b.end_date > b.date! ? b.date! <= day && day < b.end_date : b.date === day)),
       food: dated

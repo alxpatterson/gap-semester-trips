@@ -114,8 +114,8 @@ describe("daysCsv", () => {
   });
   it("names the weekend trip rather than the base it sits in, and the night's stay", () => {
     expect(lines[2]).toBe("Thursday,2/11/27,Florence,Florence,,,,");
-    expect(lines[3]).toBe("Friday,2/12/27,,Rome,Hotel Roma (to book),,,Italo · 08:10");
+    expect(lines[3]).toBe("Friday,2/12/27,Florence,Florence / Rome,Hotel Roma (to book),,,Italo · 08:10");
     expect(lines[4]).toBe("Saturday,2/13/27,,Rome,Hotel Roma (to book),Vatican,,");
-    expect(lines[5]).toBe("Sunday,2/14/27,,Rome,,,,"); // checked out: that night isn't in the hotel
+    expect(lines[5]).toBe("Sunday,2/14/27,Florence,Rome / Florence,,,,"); // checked out: that night isn't in the hotel
   });
 });
