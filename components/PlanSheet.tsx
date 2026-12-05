@@ -8,9 +8,22 @@
  * changes are held here, marked, and counted. Only "Confirm" writes them, all at once, through
  * `onApply`. "Discard" drops the lot.
  * Everything written is an ordinary trip or booking, so it shows on the calendar, map and Bookings.
+ *
+ * A toggle in the header switches to Days: the same plan one day per row (`scheduleDays`), read-only,
+ * remembered in `gst:sheet-view`. Editing is a Trips thing, so the pencil only shows there.
  */
-import { useState, type KeyboardEvent } from "react";
-import { fmtMonthDay, parseMonthDay, SHEET_COLUMNS, tripEnd, type PlanRange, type SheetColumn } from "@/lib/logic";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  DOWS,
+  fmtMonthDay,
+  parseMonthDay,
+  scheduleDays,
+  SHEET_COLUMNS,
+  tripEnd,
+  weekday,
+  type PlanRange,
+  type SheetColumn,
+} from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
 
 export type TripPatch = Partial<Pick<Trip, "title" | "start_date" | "end_date" | "place" | "status">>;
@@ -89,6 +102,18 @@ export function PlanSheet({
   onTrip: (id: string) => void;
   onBooking: (id: string) => void;
 }) {
+  const [mode, setModeState] = useState<"trips" | "days">("trips");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem("gst:sheet-view") === "days") setModeState("days");
+    } catch {}
+  }, []);
+  const setMode = (m: "trips" | "days") => {
+    setModeState(m);
+    try {
+      localStorage.setItem("gst:sheet-view", m);
+    } catch {}
+  };
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [added, setAdded] = useState<(NewBooking & { key: number })[]>([]);
@@ -145,12 +170,18 @@ export function PlanSheet({
     <section className={`panel psheet-panel ${editing ? "editing" : ""}`}>
       <div className="psheet-head">
         <h3>Plan</h3>
+        {!editing && (
+          <div className="tabs seg" role="group" aria-label="One row per">
+            <button aria-pressed={mode === "trips"} onClick={() => setMode("trips")}>Trips</button>
+            <button aria-pressed={mode === "days"} onClick={() => setMode("days")}>Days</button>
+          </div>
+        )}
         {editing ? (
           <span className="hint">Editing. Nothing is saved until you confirm. Dates are month/day, like 1/14.</span>
         ) : (
           <span className="hint">Green dot booked, amber to book.</span>
         )}
-        {canEdit && !editing && (
+        {canEdit && !editing && mode === "trips" && (
           <button className="btn small pencil" onClick={() => setEditing(true)} aria-label="Edit the plan" title="Edit the plan">
             <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M12 20h9" />
@@ -161,6 +192,9 @@ export function PlanSheet({
         )}
       </div>
 
+      {mode === "days" && !editing ? (
+        <DaysTable trips={trips} bookings={bookings} today={today} range={range} onTrip={onTrip} onBooking={onBooking} />
+      ) : (
       <div className="psheet-scroll">
         <table className="psheet">
           <colgroup>
@@ -281,6 +315,7 @@ export function PlanSheet({
           </tbody>
         </table>
       </div>
+      )}
 
       {editing && (
         <div className="psheet-bar" role="region" aria-label="Unsaved changes">
@@ -361,5 +396,103 @@ function BookingCell({
         )}
       </div>
     </td>
+  );
+}
+
+/** The plan one day per row. Read-only: a row opens the trip you're on, a booking opens itself. */
+function DaysTable({
+  trips,
+  bookings,
+  today,
+  range,
+  onTrip,
+  onBooking,
+}: {
+  trips: Trip[];
+  bookings: Booking[];
+  today: string;
+  range: PlanRange;
+  onTrip: (id: string) => void;
+  onBooking: (id: string) => void;
+}) {
+  const rows = scheduleDays(trips, bookings, range);
+  const todayRef = useRef<HTMLTableRowElement>(null);
+  // Start at today rather than the first day of the plan, without moving the page itself.
+  useEffect(() => {
+    const row = todayRef.current;
+    const box = row?.closest(".psheet-days");
+    if (row && box) box.scrollTop = row.offsetTop - row.offsetHeight - 36;
+  }, []);
+  const cell = (list: Booking[], time = false) => (
+    <td className="c-book">
+      <div className="cellrow">
+        {list.map((b) => (
+          <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
+            {time && b.time ? `${b.time} ` : ""}
+            {b.title}
+          </button>
+        ))}
+      </div>
+    </td>
+  );
+  return (
+    <div className="psheet-scroll psheet-days">
+      <table className="psheet days">
+        <colgroup>
+          <col className="w-day" />
+          <col className="w-trip" />
+          <col className="w-where" />
+          <col className="w-book" />
+          <col className="w-book" />
+          <col className="w-book" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Trip</th>
+            <th>Where</th>
+            <th>{SHEET_COLUMNS.transport.label}</th>
+            <th>{SHEET_COLUMNS.stay.label}</th>
+            <th>{SHEET_COLUMNS.food.label}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d) => {
+            const main = d.here.at(-1);
+            const wd = weekday(d.day);
+            const first = d.day.endsWith("-01") || d.day === range.start;
+            return (
+              <tr
+                key={d.day}
+                ref={d.day === today ? todayRef : undefined}
+                className={`${main ? "hoverable" : ""} ${d.day < today ? "past" : ""} ${d.day === today ? "today" : ""} ${wd >= 5 ? "wkend" : ""} ${first ? "month" : ""}`}
+                onClick={main ? (e) => !(e.target as HTMLElement).closest("button, a") && onTrip(main.id) : undefined}
+              >
+                <td className="c-day">
+                  <span className="wd">{DOWS[wd]}</span> {fmtMonthDay(d.day)}
+                </td>
+                <td className={`c-trip ${main ? `k-${main.kind}` : ""}`}>
+                  <div className="tcell">
+                    {d.here.map((t) => (
+                      <button key={t.id} className="ro name" title={`Open ${t.title}`} onClick={() => onTrip(t.id)}>
+                        {t.title}
+                      </button>
+                    ))}
+                  </div>
+                </td>
+                <td className="c-where">
+                  <span className="ro" title={d.here.map((t) => t.place).filter(Boolean).join(" · ")}>
+                    {[...new Set(d.here.map((t) => t.place).filter(Boolean))].join(" · ")}
+                  </span>
+                </td>
+                {cell(d.transport, true)}
+                {cell(d.stay)}
+                {cell([...d.food, ...d.other], true)}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

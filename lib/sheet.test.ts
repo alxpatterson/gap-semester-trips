@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, dateRange, sheetCsv } from "./sheet";
+import { csvCell, dateRange, daysCsv, sheetCsv } from "./sheet";
 import type { Booking, Task, Trip } from "./types";
 
 const trip = (over: Partial<Trip>): Trip => ({
@@ -88,5 +88,32 @@ describe("sheetCsv", () => {
     expect(rich.split("\r\n")).toContain(
       'Rome,2/11 – 2/14,Italy,Idea,Train,Hotel Roma (to book),Vatican tour · Dinner,,Yes,Planning sheet',
     );
+  });
+});
+
+describe("daysCsv", () => {
+  const base = trip({ id: "base", title: "Florence", kind: "base", start_date: "2027-02-10", end_date: "2027-02-16", place: "Florence, Italy", status: "booked" });
+  const rome = trip({ id: "t1", title: "Rome", start_date: "2027-02-12", end_date: "2027-02-14", place: "Rome" });
+  const csv = daysCsv({
+    planName: "Gap",
+    plan: { start_date: "2027-02-11", end_date: "2027-02-15" },
+    trips: [base, rome],
+    bookings: [
+      booking({ id: "b1", title: "Italo", date: "2027-02-12", time: "08:10" }),
+      booking({ id: "b2", title: "Hotel Roma", type: "stay", date: "2027-02-12", end_date: "2027-02-14", status: "todo", time: "" }),
+      booking({ id: "b3", title: "Vatican", type: "activity", date: "2027-02-13", time: "" }),
+    ],
+    updatedAt: "now",
+  });
+  const lines = csv.trim().split("\r\n");
+  it("has a row for every day of the plan, gaps and all", () => {
+    expect(lines[3].startsWith("Date,Trip,Where,Status,")).toBe(true);
+    expect(lines.slice(4).map((l) => l.split(",")[0])).toEqual(["Thu 2/11", "Fri 2/12", "Sat 2/13", "Sun 2/14", "Mon 2/15"]);
+  });
+  it("names the weekend trip rather than the base it sits in, and the night's stay", () => {
+    expect(lines[4]).toBe('Thu 2/11,Florence,"Florence, Italy",Booked,,,,');
+    expect(lines[5]).toBe("Fri 2/12,Rome,Rome,Idea,08:10 Italo,Hotel Roma (to book),,");
+    expect(lines[6]).toBe("Sat 2/13,Rome,Rome,Idea,,Hotel Roma (to book),Vatican,");
+    expect(lines[7]).toBe("Sun 2/14,Rome,Rome,Idea,,,,"); // checked out: that night isn't in the hotel
   });
 });

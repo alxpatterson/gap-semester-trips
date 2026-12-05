@@ -5,10 +5,12 @@
  * cookie, so the token in the URL is all there is. Replacing the calendar link in Trip settings
  * replaces this one too, and the sheet's formula then needs the new link.
  *
+ * `?view=days` gives the same plan one day per row instead, for a second tab.
+ *
  * Read-only, service key, one plan — exactly what /calendar/<token>.ics can already see, plus to-dos.
  */
 import { createClient } from "@supabase/supabase-js";
-import { sheetCsv } from "@/lib/sheet";
+import { daysCsv, sheetCsv } from "@/lib/sheet";
 import type { Booking, Task, Trip } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -17,7 +19,7 @@ export const dynamic = "force-dynamic";
 const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 
-export async function GET(_req: Request, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token: raw } = await params;
   const token = decodeURIComponent(raw ?? "").replace(/\.csv$/i, "");
   if (!/^[0-9a-f]{32,128}$/.test(token)) return text("Not found", 404);
@@ -27,7 +29,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   if (!url || !key) return text("The sheet feed isn't configured on this server", 500);
   const sb = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const plan = await sb.from("plans").select("id,name").eq("calendar_token", token).maybeSingle();
+  const plan = await sb.from("plans").select("*").eq("calendar_token", token).maybeSingle();
   if (plan.error) return text("Couldn't read the trip", 500);
   if (!plan.data) return text("Not found", 404);
 
@@ -38,12 +40,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
   ]);
   if (trips.error || bookings.error) return text("Couldn't read the trip", 500);
 
-  const body = sheetCsv({
-    planName: (plan.data as { name: string }).name,
+  const p = plan.data as { name: string; start_date?: string | null; end_date?: string | null };
+  const updatedAt = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  const days = new URL(req.url).searchParams.get("view") === "days";
+  const body = days
+    ? daysCsv({ planName: p.name, plan: p, trips: (trips.data ?? []) as Trip[], bookings: (bookings.data ?? []) as Booking[], updatedAt })
+    : sheetCsv({
+    planName: p.name,
     trips: (trips.data ?? []) as Trip[],
     bookings: (bookings.data ?? []) as Booking[],
     tasks: tasks.error ? [] : ((tasks.data ?? []) as Task[]),
-    updatedAt: new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC",
+    updatedAt,
   });
 
   return new Response(body, {

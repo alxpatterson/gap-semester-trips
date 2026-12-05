@@ -441,3 +441,13 @@ describe("tripBookingOrder", () => {
     expect(tripBookingOrder(list).map((b) => b.id)).toEqual(["out", "home", "later", "hotel", "museum", "dinner"]);
   });
 });
+
+describe("scheduleSpan", () => {
+  it("uses the plan's dates, else first trip to last", async () => {
+    const { scheduleSpan } = await import("./logic");
+    const trips = [{ start_date: "2027-01-05", end_date: "2027-03-15" }, { start_date: "2026-12-31", end_date: "2027-01-02" }];
+    expect(scheduleSpan({ start_date: "2026-12-30", end_date: "2027-05-28" }, trips)).toEqual({ start: "2026-12-30", end: "2027-05-28" });
+    expect(scheduleSpan(null, trips)).toEqual({ start: "2026-12-31", end: "2027-03-15" });
+    expect(scheduleSpan(null, [])).toBeNull();
+  });
+});

@@ -454,3 +454,62 @@ export function budgetSummary(bookings: Booking[], budget: number) {
     .reduce((a, b) => a + (Number(b.cost) || 0), 0);
   return { byCategory, spent, planned, left: budget - spent };
 }
+
+// ---------- One row per day (Home sheet's Days view, and the sheet feed's days tab) ----------
+
+export type DayRow<T, B> = {
+  day: string;
+  /** Every trip covering the day, base first (as `tripsOn`). */
+  trips: T[];
+  /** The trips you're actually on: the weekend or travel leg rather than the base it sits inside. */
+  here: T[];
+  transport: B[]; // journeys leaving that day
+  stay: B[]; // where that night is spent: stays checked into on or before the day and out of after it
+  food: B[]; // food and activities on the day (a multi-day event on each of its days)
+  other: B[]; // "other" bookings dated that day
+};
+
+/**
+ * The days a day-by-day schedule covers: the plan's own dates where it has them, otherwise from the
+ * first trip to the last. Null when there is nothing dated to show.
+ */
+export function scheduleSpan(
+  plan: { start_date?: string | null; end_date?: string | null } | null,
+  trips: Pick<Trip, "start_date" | "end_date">[],
+): PlanRange | null {
+  const dated = trips.filter((t) => t.start_date);
+  const first = dated.map((t) => t.start_date!).sort()[0];
+  const last = dated.map((t) => tripEnd(t)!).sort().at(-1);
+  const start = plan?.start_date || first;
+  const end = plan?.end_date || last;
+  if (!start || !end) return null;
+  return end < start ? { start, end: start } : { start, end };
+}
+
+/** Every day of `span` as a row, with the trips and bookings that belong on it. Capped at two years. */
+export function scheduleDays<
+  T extends Pick<Trip, "start_date" | "end_date" | "kind">,
+  B extends Pick<Booking, "date" | "end_date" | "type" | "time">,
+>(trips: T[], bookings: B[], span: PlanRange): DayRow<T, B>[] {
+  const rows: DayRow<T, B>[] = [];
+  const byTime = (a: B, b: B) => (a.time || "99").localeCompare(b.time || "99");
+  const last = Math.min(dayNum(span.end), dayNum(span.start) + 730);
+  for (let n = dayNum(span.start); n <= last; n++) {
+    const day = fromDayNum(n);
+    const on = tripsOn(trips, day);
+    const away = on.filter((t) => t.kind !== "base");
+    const dated = bookings.filter((b) => b.date);
+    rows.push({
+      day,
+      trips: on,
+      here: away.length ? away : on,
+      transport: dated.filter((b) => JOURNEY_TYPES.includes(b.type) && b.date === day).sort(byTime),
+      stay: dated.filter((b) => b.type === "stay" && (b.end_date && b.end_date > b.date! ? b.date! <= day && day < b.end_date : b.date === day)),
+      food: dated
+        .filter((b) => (b.type === "food" || b.type === "activity") && b.date! <= day && (b.end_date || b.date)! >= day)
+        .sort(byTime),
+      other: dated.filter((b) => b.type === "other" && b.date === day).sort(byTime),
+    });
+  }
+  return rows;
+}

@@ -11,6 +11,7 @@
  *
  * Pure, like lib/ics.ts: the route at app/sheet/[token] does the reading.
  */
+import { DOWS, scheduleDays, scheduleSpan, weekday } from "./logic";
 import type { Booking, BookingStatus, BookingType, Task, Trip, TripStatus } from "./types";
 
 type Cell = string | number | boolean | null | undefined;
@@ -34,6 +35,7 @@ export const SECTION = {
   trips: { title: "Trips", first: "Trip" },
   bookings: { title: "Bookings", first: "Booking" },
   tasks: { title: "To-dos", first: "Task" },
+  days: { title: "Days", first: "Date" },
 } as const;
 
 const TRIP_STATUS: Record<TripStatus, string> = { idea: "Idea", planned: "Planned", booked: "Booked" };
@@ -130,5 +132,49 @@ export function sheetCsv(input: {
   for (const t of byDate(input.tasks, (t) => t.due, (t) => t.title))
     lines.push(row([t.title, dateRange(t.due), trip(t.trip_id), t.done ? "Done" : "To do", t.assignee ?? ""]));
 
+  return lines.join("\r\n") + "\r\n";
+}
+
+/**
+ * The plan one day per row, for a second tab: /sheet/<token>.csv?view=days. Same token, same title
+ * line, then a Days block whose columns follow the trips block where they can: A the day, B the
+ * trip you're on, C where, D its status, E–G that day's transport, where you sleep that night, and
+ * food & events, H anything else. Every day of the plan gets a row, gaps included, so it reads as a
+ * schedule.
+ */
+export function daysCsv(input: {
+  planName: string;
+  plan: { start_date?: string | null; end_date?: string | null } | null;
+  trips: Trip[];
+  bookings: Booking[];
+  updatedAt: string;
+}): string {
+  const lines: string[] = [];
+  lines.push(row([input.planName, null, `Copied from the trip app ${input.updatedAt}. Edits made here are overwritten.`]));
+  lines.push("");
+  lines.push(row([SECTION.days.title]));
+  lines.push(
+    row([SECTION.days.first, "Trip", "Where", "Status", "Transportation", "Accommodation", "Food & events", "Other"]),
+  );
+  const span = scheduleSpan(input.plan, input.trips);
+  const text = (b: Booking, time = false) =>
+    `${time && b.time ? `${b.time} ` : ""}${b.title}${b.status === "booked" ? "" : ` (${label(BOOKING_STATUS, b.status).toLowerCase()})`}`;
+  const join = (bs: Booking[], time = false) => bs.map((b) => text(b, time)).join(" · ");
+  if (span)
+    for (const d of scheduleDays(input.trips, input.bookings, span)) {
+      const places = [...new Set(d.here.map((t) => t.place).filter(Boolean))];
+      lines.push(
+        row([
+          `${DOWS[weekday(d.day)]} ${dateRange(d.day)}`,
+          d.here.map((t) => t.title).join(" · "),
+          places.join(" · "),
+          d.here[0] ? label(TRIP_STATUS, d.here[0].status) : "",
+          join(d.transport, true),
+          join(d.stay),
+          join(d.food, true),
+          join(d.other, true),
+        ]),
+      );
+    }
   return lines.join("\r\n") + "\r\n";
 }

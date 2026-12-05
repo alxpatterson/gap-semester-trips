@@ -694,6 +694,23 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet input::placeholder { color: var(--muted); }
 .psheet .ro { display: block; padding: 5px 6px; }
 .psheet .w-trip { width: 24%; } .psheet .w-dates { width: 118px; } .psheet .w-where { width: 13%; } .psheet .w-status { width: 92px; } .psheet .w-book { width: auto; }
+/* Days: one row per day, in its own scroll box so a season of rows doesn't push the rest of Home away. */
+.psheet-head .tabs.seg { margin-left: 4px; }
+.psheet-days { max-height: min(70vh, 640px); overflow-y: auto; }
+.psheet.days thead th { position: sticky; top: 0; z-index: 2; background: var(--surface); }
+.psheet.days .w-day { width: 108px; } .psheet.days .w-trip { width: 20%; }
+.psheet.days .c-trip { position: static; background: transparent; }
+.psheet.days .c-day { position: sticky; left: 0; z-index: 1; background: var(--surface); white-space: nowrap; font-weight: 600; padding-left: 22px; }
+.psheet.days .c-day .wd { display: inline-block; width: 2.3em; color: var(--muted); font-weight: 500; }
+.psheet.days td { padding-top: 3px; padding-bottom: 3px; }
+.psheet.days .tcell { display: flex; gap: 2px; min-height: 28px; }
+.psheet.days .tcell .ro.name { font-size: 14.5px; }
+.psheet.days tr.wkend td { background: color-mix(in srgb, var(--soft) 55%, var(--surface)); }
+.psheet.days tr.month td { border-top: 1.5px solid var(--ink); }
+.psheet.days tr.today td { background: color-mix(in srgb, var(--k-base) 30%, var(--surface)); }
+.psheet.days tr.today .c-day .wd { color: var(--ink); }
+.psheet.days tr.hoverable td { padding-top: 3px; padding-bottom: 3px; }
+
 /* The trip stays in view while the rest of the row scrolls sideways on a phone. */
 .psheet .c-trip { position: sticky; left: 0; z-index: 1; background: var(--surface); }
 .psheet .tcell { display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; min-height: 34px; }
@@ -744,4 +761,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
   .psheet .w-trip { width: 170px; }
   .psheet th:first-child, .psheet td:first-child { padding-left: 14px; }
   .psheet-head { padding: 0 14px 10px; }
+  .psheet.days .c-day { padding-left: 14px; }
+  .psheet.days .w-day { width: 96px; }
 }
