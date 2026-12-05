@@ -389,13 +389,29 @@ describe("daySchedule", () => {
   type B = Pick<Booking, "date" | "end_date" | "type" | "time" | "arrive_time"> & { id: string };
   const b = (id: string, p: Partial<B>): B => ({ id, date: "2027-02-10", end_date: null, type: "activity", time: "", arrive_time: "", ...p });
 
-  it("puts untimed bookings and check-outs in all day", () => {
-    const { allDay, timed } = daySchedule(
-      [b("a", { time: "morning" }), b("s", { type: "stay", date: "2027-02-07", end_date: "2027-02-10" })],
+  it("puts untimed bookings in all day", () => {
+    const { allDay, timed } = daySchedule([b("a", { time: "morning" })], "2027-02-10");
+    expect(allDay.map((x) => x.id)).toEqual(["a"]);
+    expect(timed).toEqual([]);
+  });
+
+  it("keeps stays out of the timeline, on every day they cover", () => {
+    const s = b("s", { type: "stay", date: "2027-02-07", end_date: "2027-02-10", time: "15:00" });
+    const on = (d: string) => daySchedule([s], d);
+    expect(on("2027-02-07").timed).toEqual([]);
+    expect(on("2027-02-07").allDay).toEqual([]);
+    expect(on("2027-02-07").stays.map((x) => x.phase)).toEqual(["in"]);
+    expect(on("2027-02-08").stays.map((x) => [x.phase, x.night])).toEqual([["stay", 2]]);
+    expect(on("2027-02-10").stays.map((x) => x.phase)).toEqual(["out"]);
+    expect(on("2027-02-11").stays).toEqual([]);
+  });
+
+  it("lists a check-out before the next check-in", () => {
+    const { stays } = daySchedule(
+      [b("new", { type: "stay", date: "2027-02-10", end_date: "2027-02-12" }), b("old", { type: "stay", date: "2027-02-07", end_date: "2027-02-10" })],
       "2027-02-10",
     );
-    expect(allDay.map((x) => x.id)).toEqual(["a", "s"]);
-    expect(timed).toEqual([]);
+    expect(stays.map((x) => [x.b.id, x.phase])).toEqual([["old", "out"], ["new", "in"]]);
   });
 
   it("runs a timed booking to its arrival, or a guessed length", () => {

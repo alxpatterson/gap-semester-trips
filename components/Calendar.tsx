@@ -336,7 +336,7 @@ function DayView({
   onAdd?: (what: "trip" | "booking", date: string, time?: string) => void;
 }) {
   const here = tripsOn(trips, anchor);
-  const { allDay, timed } = daySchedule(bookings, anchor);
+  const { allDay, stays, timed } = daySchedule(bookings, anchor);
   const scroller = useRef<HTMLDivElement>(null);
   const hours = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; time?: string } | null>(null);
@@ -427,21 +427,32 @@ function DayView({
           </button>
         ))}
         {loaded && !here.length && <p className="anone">No trip covers this day.</p>}
+        {stays.map(({ b, phase, night }) => {
+          const n = nights(b);
+          const when =
+            phase === "in"
+              ? [b.time ? `Check in ${b.time}` : "Check in", n ? `${n} night${n > 1 ? "s" : ""}` : ""]
+              : phase === "out"
+                ? ["Check out today"]
+                : [`Night ${night} of ${n}`, `out ${fmtDate(b.end_date!)}`];
+          return (
+            <button key={b.id} className={`dstay c-stays ${phase}`} onClick={() => onBooking(b.id)}>
+              <TypeTile type="stay" />
+              <span className="n">
+                <span className="ttl">{b.title}</span>
+                <span className="sub">{[...when, b.provider].filter(Boolean).join(" · ")}</span>
+              </span>
+            </button>
+          );
+        })}
         {allDay.length > 0 && (
           <div className="allday">
             <span className="allday-t">All day</span>
-            {allDay.map((b) => {
-              const checkout = b.type === "stay" && b.end_date === anchor && b.date !== anchor;
-              const n = nights(b);
-              return (
-                <button key={b.id} className={`wbk c-${categoryOf(b.type)}`} onClick={() => onBooking(b.id)}>
-                  <span className="n">
-                    {checkout ? `Check out · ${b.title}` : b.title}
-                    {!checkout && n ? ` · ${n} night${n > 1 ? "s" : ""}` : ""}
-                  </span>
-                </button>
-              );
-            })}
+            {allDay.map((b) => (
+              <button key={b.id} className={`wbk c-${categoryOf(b.type)}`} onClick={() => onBooking(b.id)}>
+                <span className="n">{b.title}</span>
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -578,7 +589,8 @@ function WeekGrid({
             );
           })}
         {days.map((d) => {
-          const items = bookingsOn(bookings, d);
+          // Where you sleep heads the day; everything else follows by time.
+          const items = bookingsOn(bookings, d).sort((p, q) => Number(q.type === "stay") - Number(p.type === "stay"));
           return (
             <div key={d} data-day={d} data-peek={d} className={`wcell ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
               {items.map((b) => {

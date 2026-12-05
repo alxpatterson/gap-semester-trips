@@ -301,14 +301,24 @@ export type ScheduleBlock<T> = {
 /**
  * One day laid out by the hour. A booking with a time it can read becomes a block from that time to
  * its arrival (or a guessed length); an overnight journey shows on both days, cut at midnight.
- * Anything without a readable time, a check-out and a multi-night stay's middle go in `allDay`.
+ * Anything else without a readable time goes in `allDay`. A stay is never a block: every stay
+ * covering the day goes in `stays`, shown across the top, with whether today is check-in, a night
+ * in the middle or check-out.
  * Overlapping blocks share the width, each cluster split into as many columns as it needs.
  */
 export function daySchedule<T extends Pick<Booking, "date" | "end_date" | "type" | "time" | "arrive_time">>(bookings: T[], day: string) {
   const allDay: T[] = [];
+  const stays: { b: T; phase: "in" | "stay" | "out"; night: number }[] = [];
   const timed: Omit<ScheduleBlock<T>, "col" | "cols">[] = [];
   for (const b of bookings) {
     if (!b.date) continue;
+    if (b.type === "stay") {
+      const out = b.end_date && b.end_date > b.date ? b.end_date : b.date;
+      if (day < b.date || day > out) continue;
+      const phase = day === b.date ? "in" : day === out ? "out" : "stay";
+      stays.push({ b, phase, night: dayNum(day) - dayNum(b.date) + 1 });
+      continue;
+    }
     const at = parseTime(b.time);
     const arrives = parseTime(b.arrive_time);
     const startMin = at ? at.h * 60 + at.m : 0;
@@ -323,12 +333,10 @@ export function daySchedule<T extends Pick<Booking, "date" | "end_date" | "type"
         const end = arrives ? (lands === day ? arriveMin : 24 * 60) : Math.min(24 * 60, startMin + GUESS_HOURS[b.type] * 60);
         timed.push({ b, start: startMin, end: Math.max(end, startMin + 30), fromBefore: false, intoAfter: lands > day || startMin + GUESS_HOURS[b.type] * 60 > 24 * 60 });
       }
-    } else if (at && arrives && b.date < day && lands >= day && b.type !== "stay") {
+    } else if (at && arrives && b.date < day && lands >= day) {
       // An overnight journey still under way: from midnight until it lands (or all of today).
       const end = lands === day ? arriveMin : 24 * 60;
       if (end > 0) timed.push({ b, start: 0, end: Math.max(end, 30), fromBefore: true, intoAfter: lands > day });
-    } else if (b.type === "stay" && b.end_date === day && b.date < day) {
-      allDay.push(b); // check-out
     }
   }
 
@@ -352,7 +360,10 @@ export function daySchedule<T extends Pick<Booking, "date" | "end_date" | "type"
     clusterEnd = Math.max(clusterEnd, t.end);
   }
   close();
-  return { allDay, timed: placed };
+  // Checking out reads before the night you check in somewhere new.
+  const order = { out: 0, stay: 1, in: 2 };
+  stays.sort((p, q) => order[p.phase] - order[q.phase]);
+  return { allDay, stays, timed: placed };
 }
 
 // ---------- Access ----------
