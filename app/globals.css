@@ -716,6 +716,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 /* Trip and Where: one merged cell per run of days on a trip, the Trip cell filled with that trip's colour (set inline),
    split side by side on a day you move. A strip of surface above and below keeps runs apart. */
 .psheet.days td.band { position: static; vertical-align: top; padding: 0; }
+/* A merged cell spans many rows, so it takes no single row's weekend or today tint (the Trip colour is inline). */
+.psheet.days tr td.band { background: transparent; }
 .psheet.days td.band.on { box-shadow: inset 0 2px 0 var(--surface), inset 0 -2px 0 var(--surface); }
 .psheet.days .band .stops { position: sticky; top: 38px; display: grid; align-items: center; min-height: 54px; }
 .psheet.days .band .stop { display: flex; align-items: center; min-width: 0; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

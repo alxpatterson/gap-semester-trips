@@ -425,6 +425,7 @@ function bands(stops: Trip[][], colours: Map<string, string>) {
 
 /**
  * The plan one day per row. Read-only: a row opens the trip you're on, a booking opens itself.
+ * Days at the base are left blank — the base is the default, so naming it every day was noise.
  * Days in a row on the same trip share one merged Trip cell in that trip's colour (and one merged
  * Where cell, uncoloured); a day you move from one trip to another gets its own cell, split into
  * each trip's colour.
@@ -444,7 +445,12 @@ function DaysTable({
   onTrip: (id: string) => void;
   onBooking: (id: string) => void;
 }) {
-  const rows = scheduleDays(trips, bookings, range);
+  // The base is never named here: a blank Trip cell means you're at base, so a day you leave it for
+  // a weekend reads just "Rome" rather than "Florence / Rome".
+  const rows = scheduleDays(trips, bookings, range).map((d) => ({
+    ...d,
+    stops: d.stops.map((alts) => alts.filter((t) => t.kind !== "base")).filter((alts) => alts.length > 0),
+  }));
   const colours = tripColours(trips);
   // How many rows each merged cell spans, keyed by its first row; 0 for rows a cell above covers.
   const span: number[] = [];
