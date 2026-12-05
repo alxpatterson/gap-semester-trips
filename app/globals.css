@@ -713,7 +713,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet.days tr.today td { background: color-mix(in srgb, var(--k-base) 30%, var(--surface)); }
 .psheet.days tr.today .c-day { box-shadow: inset 4px 0 0 var(--link); }
 .psheet.days tr.today .c-day .wd { color: var(--ink); }
-/* Trip and Where: one merged cell per run of days on a trip, filled with that trip's colour (set inline),
+/* Trip and Where: one merged cell per run of days on a trip, the Trip cell filled with that trip's colour (set inline),
    split side by side on a day you move. A strip of surface above and below keeps runs apart. */
 .psheet.days td.band { position: static; vertical-align: top; padding: 0; }
 .psheet.days td.band.on { box-shadow: inset 0 2px 0 var(--surface), inset 0 -2px 0 var(--surface); }
@@ -724,7 +724,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .psheet.days .band.moving .ro.name { font-size: 14px; }
 .psheet.days .band .or { color: var(--muted); font-size: 13px; padding: 0 2px; }
 .psheet.days .band .slash { margin-left: auto; padding-left: 4px; font-weight: 700; color: color-mix(in srgb, var(--ink) 60%, transparent); }
-.psheet.days .c-where.band .stop { font-size: 14px; }
+.psheet.days .c-where.band .stop { display: block; font-size: 14px; }
 .psheet.days tr.hoverable:hover td.band .ro.name { background: transparent; }
 
 /* The trip stays in view while the rest of the row scrolls sideways on a phone. */

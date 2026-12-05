@@ -425,8 +425,9 @@ function bands(stops: Trip[][], colours: Map<string, string>) {
 
 /**
  * The plan one day per row. Read-only: a row opens the trip you're on, a booking opens itself.
- * Days in a row on the same trip share one merged Trip and Where cell in that trip's colour; a day
- * you move from one trip to another gets its own cell, split into each trip's colour.
+ * Days in a row on the same trip share one merged Trip cell in that trip's colour (and one merged
+ * Where cell, uncoloured); a day you move from one trip to another gets its own cell, split into
+ * each trip's colour.
  */
 function DaysTable({
   trips,
@@ -535,13 +536,11 @@ function DaysTable({
                   </td>
                 )}
                 {n > 0 && (
-                  <td rowSpan={n} className={`c-where band ${style ? "on" : ""} ${split ? "moving" : ""} ${gone ? "gone" : ""}`} style={style}>
-                    <div className="stops" style={{ gridTemplateColumns: `repeat(${Math.max(1, d.stops.length)}, minmax(0, 1fr))` }}>
-                      {d.stops.map((alts, k) => (
-                        <span key={k} className="ro stop" title={places(alts)}>
-                          {places(alts)}
-                        </span>
-                      ))}
+                  <td rowSpan={n} className={`c-where band ${split ? "moving" : ""} ${gone ? "gone" : ""}`}>
+                    <div className="stops">
+                      <span className="ro stop" title={d.stops.map(places).filter(Boolean).join(" / ")}>
+                        {d.stops.map(places).filter(Boolean).join(" / ")}
+                      </span>
                     </div>
                   </td>
                 )}
