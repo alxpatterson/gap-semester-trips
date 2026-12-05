@@ -391,8 +391,10 @@ a { color: var(--link); }
 .wm-dot.v-now, .wm-dot.on { stroke: var(--ink); stroke-width: 2; }
 /* Every country is named. The ones with a trip on them read first; the rest sit back so they
    place the map without competing with it. The halo keeps both legible over any fill. */
-.wm-label { fill: var(--ink); font-family: var(--display); font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
-.wm-label.faint { fill: var(--muted); font-weight: 600; }
+/* Country names are set in spaced capitals, as in an atlas, so they stand apart from the city
+   names in ordinary case below them; a country with a trip on it is bigger and heavier still. */
+.wm-label { fill: var(--ink); font-family: var(--display); font-weight: 800; text-transform: uppercase; letter-spacing: .07em; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3.5px; stroke-linejoin: round; pointer-events: none; }
+.wm-label.faint { fill: color-mix(in srgb, var(--ink) 78%, var(--muted)); font-weight: 700; }
 /* A name that has just found room fades in, so zooming doesn't make labels blink on. */
 .wm-label { animation: wm-label-in .22s ease-out; }
 @keyframes wm-label-in { from { opacity: 0; } }
@@ -400,7 +402,7 @@ a { color: var(--link); }
    is a ringed dot, as in an atlas. They take no taps, so a tap on a city still opens its country. */
 .wm-city { fill: var(--muted); stroke: var(--surface); stroke-width: 1; vector-effect: non-scaling-stroke; pointer-events: none; }
 .wm-city.capital { fill: var(--surface); stroke: var(--ink); stroke-width: 1.4; }
-.wm-city-label { fill: var(--ink); font-family: var(--display); font-weight: 500; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; animation: wm-label-in .22s ease-out; }
+.wm-city-label { fill: var(--muted); font-family: var(--display); font-weight: 500; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; animation: wm-label-in .22s ease-out; }
 .wm-city-label.left { text-anchor: end; }
 @media (prefers-reduced-motion: reduce) { .wm-label, .wm-city-label { animation: none; } }
 

@@ -41,6 +41,8 @@ const TOOLBAR_PX = 50;
 const MAX_LABELS = 70;
 /** Hanken Grotesk bold, as a fraction of the font size — close enough to reserve space with. */
 const CHAR_WIDTH = 0.56;
+/** A country's name is set in spaced capitals (see .wm-label), which run wider than a city's. */
+const CAPS_WIDTH = 0.76;
 /**
  * Cities come in as the map is zoomed into, the way an atlas fills in: capitals and the biggest
  * cities first, then every city of a million, then the rest. Zoom is how many times the whole
@@ -639,8 +641,8 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
 
     for (const { c, visited, dot } of candidates) {
       if (out.length >= MAX_LABELS) break;
-      const size = px * (visited ? 11 : 10);
-      const half = (c.name.length * size * CHAR_WIDTH * LABEL_GAP) / 2;
+      const size = px * (visited ? 13 : 11);
+      const half = (c.name.length * size * CAPS_WIDTH * LABEL_GAP) / 2;
       // Nudged off the edge rather than let it hang half off the map; it moves by at most half
       // its own width, so it still sits beside the country it names.
       const x = Math.min(Math.max(c.x, view.x + half), view.x + view.w - half);
