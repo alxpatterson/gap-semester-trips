@@ -25,7 +25,8 @@ import {
   nights,
   rangeMonths,
   shiftAnchor,
-  timeSpan,
+  clockRange,
+  clockUntil,
   tripsOn,
   tripEnd,
   viewDays,
@@ -316,7 +317,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
           <TypeTile type={b.type} />
           <span className="n">
             <span className="ttl">{b.title}</span>
-            <span className="sub">{[timeSpan(b) || BOOKING_TYPES[b.type], b.provider].filter(Boolean).join(" · ")}</span>
+            <span className="sub">{[clockRange(b) || BOOKING_TYPES[b.type], b.provider].filter(Boolean).join(" · ")}</span>
           </span>
         </div>
       ))}
@@ -495,8 +496,11 @@ function DayView({
                   onClick={() => onBooking(b.id)}
                   title={`${b.title} · ${hhmm(start)}–${hhmm(end)}`}
                 >
-                  <span className="tm">{fromBefore ? `→ ${b.arrive_time}` : timeSpan(b)}</span>
-                  <span className="ttl">{b.title}</span>
+                  <span className="ttl">
+                    {b.title}
+                    {short && <span className="tm">, {fromBefore ? clockUntil(b) : clockRange(b)}</span>}
+                  </span>
+                  {!short && <span className="tm">{fromBefore ? clockUntil(b) : clockRange(b)}</span>}
                   {!short && (b.provider || Number(b.cost) > 0) && (
                     <span className="sub">{[b.provider, Number(b.cost) > 0 ? money(b.cost, currency) : ""].filter(Boolean).join(" · ")}</span>
                   )}
@@ -626,8 +630,8 @@ function WeekGrid({
               .filter((b) => b.type !== "stay")
               .map((b) => (
                 <button key={b.id} className={`wbk c-${categoryOf(b.type)}`} title={`${b.title} · ${BOOKING_TYPES[b.type]}`} onClick={() => onBooking(b.id)}>
-                  {b.time && <span className="tm">{b.time}</span>}
                   <span className="n">{b.title}</span>
+                  {b.time && <span className="tm">{clockRange(b)}</span>}
                 </button>
               ))}
           </div>

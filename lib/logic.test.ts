@@ -4,6 +4,8 @@ import {
   parseMonthDay,
   guessBookingType,
   daySchedule,
+  clockRange,
+  clockUntil,
   mergeStays,
   bookingsOn,
   bookingWhen,
@@ -518,5 +520,18 @@ describe("mergeStays", () => {
   it("keeps stays apart when there is a gap or a different hotel", () => {
     const list = [st("a", "The Standard", "2027-01-01", "2027-01-02"), st("b", "The Standard", "2027-01-03", "2027-01-04"), st("c", "Other", "2027-01-04", "2027-01-05")];
     expect(mergeStays(list)).toBe(list);
+  });
+});
+
+describe("clockRange", () => {
+  it("writes times the way Google Calendar does", () => {
+    expect(clockRange({ time: "13:00", arrive_time: "14:30" })).toBe("1 – 2:30pm");
+    expect(clockRange({ time: "11:30", arrive_time: "13:00" })).toBe("11:30am – 1pm");
+    expect(clockRange({ time: "7:30 pm", arrive_time: "" })).toBe("7:30pm");
+    expect(clockRange({ time: "00:15", arrive_time: "23:45" })).toBe("12:15am – 11:45pm");
+    expect(clockRange({ time: "22:00", arrive_time: "06:10" })).toBe("10pm – 6:10am");
+    expect(clockRange({ time: "morning", arrive_time: "" })).toBe("morning");
+    expect(clockRange({ time: "", arrive_time: "" })).toBe("");
+    expect(clockUntil({ arrive_time: "06:10" })).toBe("until 6:10am");
   });
 });

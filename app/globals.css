@@ -211,12 +211,12 @@ a { color: var(--link); }
 .wgrid.mini .wcell { min-height: 180px; }
 .wgrid.mini .wbk { font-size: 11px; margin: 2px 2px 0; width: calc(100% - 4px); padding: 3px 4px; }
 .wgrid.mini .wplace .bar.cont .lbl, .wgrid.mini .wstay .bar.cont .lbl { visibility: hidden; }
-@media (max-width: 640px) { .wgrid.mini .wbk .tm { display: none; } }
+@media (max-width: 640px) { .wgrid.mini .wbk .tm { font-size: 10px; } }
 @media (min-width: 640px) { .wplace .bar.cont .lbl, .wstay .bar.cont .lbl { visibility: hidden; } }
-.wbk { display: block; text-align: left; border: 0; margin: 2px 4px 0; width: calc(100% - 8px); padding: 4px 6px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--kc) var(--tint), transparent); color: var(--ink); font-size: 11.5px; line-height: 1.3; }
-.wbk .tm { display: block; font-weight: 700; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--kc) 40%, var(--ink)); }
-.wbk .n { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wbk:hover .n { white-space: normal; overflow-wrap: anywhere; }
+.wbk { display: block; text-align: left; border: 0; border-left: 3px solid var(--kc); margin: 2px 4px 0; width: calc(100% - 8px); padding: 4px 6px; border-radius: 0 var(--r-sm) var(--r-sm) 0; background: color-mix(in srgb, var(--kc) var(--tint), transparent); color: var(--ink); font-size: 11.5px; line-height: 1.3; }
+.wbk .tm { display: block; font-weight: 500; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--kc) 40%, var(--ink)); }
+.wbk .n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
+.wbk:hover .n { -webkit-line-clamp: unset; }
 
 /* Day view: a dated heading, then that day's cards under it */
 .agenda { display: flex; flex-direction: column; gap: 20px; }
@@ -679,10 +679,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .blocks { position: absolute; inset: 0 0 0 52px; }
 .hblock { position: absolute; display: flex; flex-direction: column; gap: 1px; overflow: hidden; text-align: left; border: 0; border-left: 3px solid var(--kc); border-radius: 0 var(--r-sm) var(--r-sm) 0; padding: 4px 8px; background: color-mix(in srgb, var(--kc) var(--tint), var(--surface)); color: var(--ink); font-size: 12px; line-height: 1.3; }
 .hblock:hover { background: color-mix(in srgb, var(--kc) calc(var(--tint) + 12%), var(--surface)); z-index: 1; }
-.hblock .tm { font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--kc) 40%, var(--ink)); }
+.hblock .tm { font-weight: 500; font-size: 11.5px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--kc) 40%, var(--ink)); }
 .hblock .ttl { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hblock .sub { color: var(--ink); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hblock.short { flex-direction: row; align-items: baseline; gap: 6px; padding-block: 2px; }
+.hblock.short { padding-block: 2px; }
+.hblock:not(.short) .ttl { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.hblock .ttl .tm { font-weight: 500; }
 .hblock.cut-top { border-top-left-radius: 0; border-top-right-radius: 0; }
 .hblock.cut-bot { border-bottom-right-radius: 0; }
 .now-line { position: absolute; left: 48px; right: 0; height: 0; border-top: 2px solid var(--alert); z-index: 2; pointer-events: none; }

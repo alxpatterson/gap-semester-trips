@@ -108,6 +108,36 @@ export function timeSpan(b: Pick<Booking, "time" | "arrive_time">) {
   return arrive ? `${time} → ${arrive}` : time;
 }
 
+/** Minutes after midnight as a clock reads in Google Calendar: "1", "2:30", with "am"/"pm" apart. */
+function clock(min: number) {
+  const h24 = Math.floor(min / 60) % 24;
+  const m = min % 60;
+  return { t: `${h24 % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}`, ap: h24 < 12 ? "am" : "pm" };
+}
+
+/**
+ * A booking's start and end the way Google Calendar writes them: "1 – 2:30pm", "11:30am – 1pm",
+ * just "7pm" when there's no end. The end is only ever the real arrival, never a guessed length.
+ * A time the app can't read ("morning") is passed through as typed.
+ */
+export function clockRange(b: Pick<Booking, "time" | "arrive_time">) {
+  const a = parseTime(b.time);
+  if (!a) return (b.time ?? "").trim();
+  const s = clock(a.h * 60 + a.m);
+  const z = parseTime(b.arrive_time);
+  if (!z) return s.t + s.ap;
+  const e = clock(z.h * 60 + z.m);
+  return s.ap === e.ap ? `${s.t} – ${e.t}${e.ap}` : `${s.t}${s.ap} – ${e.t}${e.ap}`;
+}
+
+/** Just the end, for the second day of an overnight journey: "until 7am". */
+export function clockUntil(b: Pick<Booking, "arrive_time">) {
+  const z = parseTime(b.arrive_time);
+  if (!z) return "";
+  const e = clock(z.h * 60 + z.m);
+  return `until ${e.t}${e.ap}`;
+}
+
 /** The whole when of a booking, including an overnight flight that lands on another date. */
 export function bookingWhen(b: Timed) {
   if (!b.date) return "Not set";
