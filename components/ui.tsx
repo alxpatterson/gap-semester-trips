@@ -159,6 +159,15 @@ const ICONS: Record<BookingType, string> = {
   other: "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
 };
 
+/** The bed on its own, small and in the text colour: marks where you sleep in the calendar's stay row. */
+export function BedIcon() {
+  return (
+    <svg className="bed" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={ICONS.stay} />
+    </svg>
+  );
+}
+
 export function TypeTile({ type }: { type: BookingType }) {
   return (
     <span className={`tile c-${categoryOf(type)}`} aria-hidden="true">

@@ -4,6 +4,7 @@ import {
   parseMonthDay,
   guessBookingType,
   daySchedule,
+  stayLanes,
   bookingsOn,
   bookingWhen,
   budgetSummary,
@@ -497,5 +498,19 @@ describe("dayStops", () => {
   });
   it("is empty on a day with no trip", async () => {
     expect(await ids("2027-04-01")).toBe("");
+  });
+});
+
+describe("stayLanes", () => {
+  const st = (id: string, date: string, end_date: string | null) => ({ id, type: "stay" as const, date, end_date });
+  it("keeps a stay in one lane and gives a changeover day two", () => {
+    const { stays, lanes } = stayLanes([st("b", "2027-02-10", "2027-02-12"), st("a", "2027-02-07", "2027-02-10"), st("x", "2027-03-01", "2027-03-02")], "2027-02-08", "2027-02-14");
+    expect(lanes).toBe(2);
+    expect(stays.map((s) => [s.b.id, s.lane])).toEqual([["a", 0], ["b", 1]]);
+  });
+  it("reuses a lane once the earlier stay has checked out", () => {
+    const { stays, lanes } = stayLanes([st("a", "2027-02-07", "2027-02-08"), st("b", "2027-02-09", "2027-02-11"), { ...st("f", "2027-02-09", null), type: "flight" as const }], "2027-02-07", "2027-02-13");
+    expect(lanes).toBe(1);
+    expect(stays.map((s) => [s.b.id, s.lane, s.end])).toEqual([["a", 0, "2027-02-08"], ["b", 0, "2027-02-11"]]);
   });
 });

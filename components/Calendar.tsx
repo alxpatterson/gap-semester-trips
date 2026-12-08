@@ -23,6 +23,7 @@ import {
   nights,
   rangeMonths,
   shiftAnchor,
+  stayLanes,
   timeSpan,
   tripsOn,
   tripEnd,
@@ -33,7 +34,7 @@ import {
   type PlanRange,
 } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { TypeTile } from "./ui";
+import { BedIcon, TypeTile } from "./ui";
 
 
 /**
@@ -271,7 +272,8 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
     setTop(Math.max(8, Math.min(rect.top, window.innerHeight - h - 8)));
   }, [rect, day]);
   const here = tripsOn(trips, day);
-  const items = bookingsOn(bookings, day);
+  const { stays } = daySchedule(bookings, day);
+  const items = bookingsOn(bookings, day).filter((b) => b.type !== "stay");
   return (
     <div
       ref={box}
@@ -289,19 +291,33 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
           <span className="d">{[t.place, fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
         </div>
       ))}
-      {items.map((b) => {
-        const checkout = b.type === "stay" && b.end_date === day && b.date !== day;
-        return (
-          <div key={`${b.id}-${checkout ? "out" : "in"}`} className="peek-bk">
-            <TypeTile type={b.type} />
-            <span className="n">
-              <span className="ttl">{checkout ? `Check out · ${b.title}` : b.title}</span>
-              <span className="sub">{[timeSpan(b) || BOOKING_TYPES[b.type], b.provider].filter(Boolean).join(" · ")}</span>
-            </span>
-          </div>
-        );
-      })}
-      {!here.length && !items.length && <p className="anone">Nothing planned yet.</p>}
+      {stays.length > 0 && (
+        <div className="peek-stays">
+          {stays.map(({ b, phase, night }) => (
+            <div key={b.id} className={`peek-bk ${phase}`}>
+              <TypeTile type="stay" />
+              <span className="n">
+                <span className="ttl">{b.title}</span>
+                <span className="sub">
+                  {[phase === "in" ? (b.time ? `Check in ${b.time}` : "Check in") : phase === "out" ? "Check out" : `Night ${night} of ${nights(b)}`, b.provider]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {items.map((b) => (
+        <div key={b.id} className="peek-bk">
+          <TypeTile type={b.type} />
+          <span className="n">
+            <span className="ttl">{b.title}</span>
+            <span className="sub">{[timeSpan(b) || BOOKING_TYPES[b.type], b.provider].filter(Boolean).join(" · ")}</span>
+          </span>
+        </div>
+      ))}
+      {!here.length && !items.length && !stays.length && <p className="anone">Nothing planned yet.</p>}
       <p className="peek-hint">Click for the hour-by-hour</p>
     </div>
   );
@@ -552,6 +568,7 @@ function WeekGrid({
     .filter((t) => t.start_date && dayNum(t.start_date) <= to && dayNum(tripEnd(t)!) >= from)
     .map((t) => ({ t, a: dayNum(t.start_date!), b: dayNum(tripEnd(t)!) }))
     .sort((p, q) => KIND_ORDER[p.t.kind] - KIND_ORDER[q.t.kind] || p.a - q.a);
+  const sleep = stayLanes(bookings, days[0], days[6]);
 
   return (
     <div className="scroller" ref={scroller}>
@@ -588,28 +605,41 @@ function WeekGrid({
               </div>
             );
           })}
-        {days.map((d) => {
-          // Where you sleep heads the day; everything else follows by time.
-          const items = bookingsOn(bookings, d).sort((p, q) => Number(q.type === "stay") - Number(p.type === "stay"));
-          return (
-            <div key={d} data-day={d} data-peek={d} className={`wcell ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
-              {items.map((b) => {
-                const checkout = b.type === "stay" && b.end_date === d && b.date !== d;
+        {/* Where you sleep: its own row at the top of every day, a stay running check-in to check-out in one lane. */}
+        {sleep.lanes > 0 &&
+          days.map((d, col) => (
+            <div key={`s-${d}`} data-day={d} data-peek={d} className={`wstay ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
+              {Array.from({ length: sleep.lanes }, (_, lane) => {
+                const s = sleep.stays.find((x) => x.lane === lane && x.start <= d && d <= x.end);
+                if (!s) return <span key={lane} className="bar gap" aria-hidden="true" />;
+                const first = d === s.start;
+                const last = d === s.end;
                 return (
                   <button
-                    key={`${b.id}-${checkout ? "out" : "in"}`}
-                    className={`wbk c-${categoryOf(b.type)}`}
-                    title={`${b.title} · ${BOOKING_TYPES[b.type]}`}
-                    onClick={() => onBooking(b.id)}
+                    key={lane}
+                    className={`bar sbar c-stays ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${first || col === 0 ? "" : "cont"} ${last && !first ? "out" : ""}`}
+                    title={`${s.b.title} · ${fmtRange(s.start, s.end)}`}
+                    onClick={() => onBooking(s.b.id)}
                   >
-                    {b.time && <span className="tm">{b.time}</span>}
-                    <span className="n">{checkout ? `${b.title} · out` : b.title}</span>
+                    <BedIcon />
+                    <span className="lbl">{last && !first ? `Out · ${s.b.title}` : s.b.title}</span>
                   </button>
                 );
               })}
             </div>
-          );
-        })}
+          ))}
+        {days.map((d) => (
+          <div key={d} data-day={d} data-peek={d} className={`wcell ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
+            {bookingsOn(bookings, d)
+              .filter((b) => b.type !== "stay")
+              .map((b) => (
+                <button key={b.id} className={`wbk c-${categoryOf(b.type)}`} title={`${b.title} · ${BOOKING_TYPES[b.type]}`} onClick={() => onBooking(b.id)}>
+                  {b.time && <span className="tm">{b.time}</span>}
+                  <span className="n">{b.title}</span>
+                </button>
+              ))}
+          </div>
+        ))}
       </div>
       {peek.peek && <DayPeek key={peek.peek.day} {...peek.peek} trips={trips} bookings={bookings} />}
     </div>
@@ -717,6 +747,16 @@ function MonthGrid({
           return (
             <div key={ds} data-day={ds} data-peek={ds} className={`cell ${ds.slice(0, 7) !== month ? "out" : ""} ${ds === today ? "today" : ""} ${inSel(pick.sel, ds) ? "sel" : ""}`}>
               <span className="dnum">{+ds.slice(8)}</span>
+              {/* The night's bed, under the date: a stay you check in to, or are still in, that day. */}
+              {bookings
+                .filter((b) => b.type === "stay" && b.date && b.date <= ds && (b.end_date && b.end_date > b.date ? ds < b.end_date : ds === b.date))
+                .slice(0, 1)
+                .map((b) => (
+                  <span key={b.id} className="mstay" title={b.title}>
+                    <BedIcon />
+                    <span className="lbl">{b.title}</span>
+                  </span>
+                ))}
               {here.slice(0, 3).map(({ t, a, b }) => {
                 const showLabel = n === a || col === 0 || ds.endsWith("-01");
                 return (

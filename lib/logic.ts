@@ -299,6 +299,28 @@ export type ScheduleBlock<T> = {
 };
 
 /**
+ * The stays that touch the days `from`..`to`, each given a lane so a stay keeps the same row from
+ * check-in to check-out. A changeover day holds both the stay you leave and the one you arrive at,
+ * so those two never share a lane. Used for the "where you sleep" row at the top of each day.
+ */
+export function stayLanes<T extends Pick<Booking, "date" | "end_date" | "type">>(bookings: T[], from: string, to: string) {
+  const out: { b: T; start: string; end: string; lane: number }[] = [];
+  const laneEnds: string[] = [];
+  const stays = bookings
+    .filter((b) => b.type === "stay" && b.date)
+    .map((b) => ({ b, start: b.date!, end: b.end_date && b.end_date > b.date! ? b.end_date : b.date! }))
+    .filter((s) => s.start <= to && s.end >= from)
+    .sort((p, q) => p.start.localeCompare(q.start) || q.end.localeCompare(p.end));
+  for (const s of stays) {
+    let lane = laneEnds.findIndex((e) => e < s.start);
+    if (lane < 0) lane = laneEnds.length;
+    laneEnds[lane] = s.end;
+    out.push({ ...s, lane });
+  }
+  return { stays: out, lanes: laneEnds.length };
+}
+
+/**
  * One day laid out by the hour. A booking with a time it can read becomes a block from that time to
  * its arrival (or a guessed length); an overnight journey shows on both days, cut at midnight.
  * Anything else without a readable time goes in `allDay`. A stay is never a block: every stay
