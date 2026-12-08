@@ -208,7 +208,7 @@ a { color: var(--link); }
 .wgrid.mini { grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
 .wgrid.mini .wdow { padding: 5px 2px 6px; }
 .wgrid.mini .wdow b { font-size: 17px; }
-.wgrid.mini .wcell { min-height: 92px; }
+.wgrid.mini .wcell { min-height: 180px; }
 .wgrid.mini .wbk { font-size: 11px; margin: 2px 2px 0; width: calc(100% - 4px); padding: 3px 4px; }
 .wgrid.mini .wplace .bar.cont .lbl, .wgrid.mini .wstay .bar.cont .lbl { visibility: hidden; }
 @media (max-width: 640px) { .wgrid.mini .wbk .tm { display: none; } }
