@@ -7,6 +7,8 @@ import {
   categoryOf,
   bookingsOn,
   daySchedule,
+  dayStops,
+  addDays,
   DOWS_LONG,
   hhmm,
   CAL_VIEWS,
@@ -16,7 +18,6 @@ import {
   fmtRange,
   fromDayNum,
   inPlanRange,
-  KIND_ORDER,
   KINDS,
   money,
   MONTHS_LONG,
@@ -561,12 +562,9 @@ function WeekGrid({
     if (!col) return;
     box.scrollLeft = Math.max(0, Math.min(col.offsetLeft - 8, box.scrollWidth - box.clientWidth));
   }, [anchor, today]);
-  const from = dayNum(days[0]);
-  const to = dayNum(days[6]);
-  const lanes = trips
-    .filter((t) => t.start_date && dayNum(t.start_date) <= to && dayNum(tripEnd(t)!) >= from)
-    .map((t) => ({ t, a: dayNum(t.start_date!), b: dayNum(tripEnd(t)!) }))
-    .sort((p, q) => KIND_ORDER[p.t.kind] - KIND_ORDER[q.t.kind] || p.a - q.a);
+  // Where you are, one line a day: trips that share a day split it side by side, in the order you're in them.
+  const stopsOn = (d: string) => dayStops(trips, d).flat();
+  const stops = [addDays(days[0], -1), ...days, addDays(days[6], 1)].map(stopsOn);
   const sleep = days.map((d) => daySchedule(bookings, d).stays);
 
   return (
@@ -578,32 +576,26 @@ function WeekGrid({
             <b>{+d.slice(8)}</b>
           </div>
         ))}
-        {lanes.length > 0 &&
-          days.map((d) => {
-            const n = dayNum(d);
-            const col = weekday(d);
-            return (
-              <div key={`p-${d}`} data-day={d} className={`wplace ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
-                {lanes.map(({ t, a, b }) =>
-                  a <= n && n <= b ? (
-                    <button
-                      key={t.id}
-                      className={`bar k-${t.kind} ${t.status === "idea" ? "idea" : ""} ${n === a ? "s" : ""} ${n === b || col === 6 ? "e" : ""} ${
-                        n === a || col === 0 ? "" : "cont"
-                      }`}
-                      title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
-                      onClick={() => onTrip(t.id)}
-                    >
-                      {/* Repeated per column so a scrolled phone still names the bar; hidden once the whole week fits. */}
-                      <span className="lbl">{t.title}</span>
-                    </button>
-                  ) : (
-                    <span key={t.id} className="bar gap" aria-hidden="true" />
-                  ),
-                )}
-              </div>
-            );
-          })}
+        {stops.some((x) => x.length) &&
+          days.map((d, col) => (
+            <div key={`p-${d}`} data-day={d} className={`wplace ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
+              {stops[col + 1].map((t) => {
+                const first = !stops[col].includes(t);
+                const last = !stops[col + 2].includes(t);
+                return (
+                  <button
+                    key={t.id}
+                    className={`bar k-${t.kind} ${t.status === "idea" ? "idea" : ""} ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${first || col === 0 ? "" : "cont"}`}
+                    title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
+                    onClick={() => onTrip(t.id)}
+                  >
+                    {/* Repeated per column so a scrolled phone still names the bar; hidden once the whole week fits. */}
+                    <span className="lbl">{t.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         {/* Where you sleep: one line at the top of every day. A changeover day splits it, the stay you leave on the left. */}
         {sleep.some((x) => x.length) &&
           days.map((d, col) => (

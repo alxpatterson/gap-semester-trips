@@ -184,7 +184,7 @@ a { color: var(--link); }
 .wdow b { font-family: var(--display); font-size: 22px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .wdow.today b { background: var(--accent); color: var(--accent-ink); border-radius: var(--r-sm); padding: 0 6px; }
 .wdow.today span { color: var(--link); }
-.wplace { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 5px 0; background: var(--soft); border-right: 1px solid var(--line); border-bottom: 2px solid var(--line); }
+.wplace { display: flex; gap: 2px; min-height: 29px; align-items: center; min-width: 0; padding: 5px 0; background: var(--soft); border-right: 1px solid var(--line); border-bottom: 2px solid var(--line); }
 .wplace.today { background: color-mix(in srgb, var(--accent) 16%, var(--soft)); }
 .wcell { display: flex; flex-direction: column; gap: 3px; min-height: 240px; min-width: 0; padding: 5px 0 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .wcell.today { background: color-mix(in srgb, var(--accent) 12%, transparent); }
@@ -201,6 +201,7 @@ a { color: var(--link); }
 .mstay .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .peek-stays { display: flex; flex-direction: column; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .peek-bk.out { opacity: .8; }
+.wplace .bar { flex: 1 1 0; min-width: 0; }
 .wplace .bar .lbl { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* Home's small week: seven columns share the width at any size, so there is no sideways scroll. */
 .home { display: flex; flex-direction: column; gap: 20px; }
