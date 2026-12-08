@@ -23,7 +23,6 @@ import {
   nights,
   rangeMonths,
   shiftAnchor,
-  stayLanes,
   timeSpan,
   tripsOn,
   tripEnd,
@@ -568,7 +567,7 @@ function WeekGrid({
     .filter((t) => t.start_date && dayNum(t.start_date) <= to && dayNum(tripEnd(t)!) >= from)
     .map((t) => ({ t, a: dayNum(t.start_date!), b: dayNum(tripEnd(t)!) }))
     .sort((p, q) => KIND_ORDER[p.t.kind] - KIND_ORDER[q.t.kind] || p.a - q.a);
-  const sleep = stayLanes(bookings, days[0], days[6]);
+  const sleep = days.map((d) => daySchedule(bookings, d).stays);
 
   return (
     <div className="scroller" ref={scroller}>
@@ -605,24 +604,22 @@ function WeekGrid({
               </div>
             );
           })}
-        {/* Where you sleep: its own row at the top of every day, a stay running check-in to check-out in one lane. */}
-        {sleep.lanes > 0 &&
+        {/* Where you sleep: one line at the top of every day. A changeover day splits it, the stay you leave on the left. */}
+        {sleep.some((x) => x.length) &&
           days.map((d, col) => (
             <div key={`s-${d}`} data-day={d} data-peek={d} className={`wstay ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
-              {Array.from({ length: sleep.lanes }, (_, lane) => {
-                const s = sleep.stays.find((x) => x.lane === lane && x.start <= d && d <= x.end);
-                if (!s) return <span key={lane} className="bar gap" aria-hidden="true" />;
-                const first = d === s.start;
-                const last = d === s.end;
+              {sleep[col].map(({ b, phase }) => {
+                const out = phase === "out";
+                const first = phase === "in" || (out && b.date === d);
                 return (
                   <button
-                    key={lane}
-                    className={`bar sbar c-stays ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${first || col === 0 ? "" : "cont"} ${last && !first ? "out" : ""}`}
-                    title={`${s.b.title} · ${fmtRange(s.start, s.end)}`}
-                    onClick={() => onBooking(s.b.id)}
+                    key={b.id}
+                    className={`bar sbar c-stays ${first ? "s" : ""} ${out || col === 6 ? "e" : ""} ${first || col === 0 ? "" : "cont"} ${out ? "out" : ""}`}
+                    title={`${b.title} · ${fmtRange(b.date, b.end_date)}`}
+                    onClick={() => onBooking(b.id)}
                   >
                     <BedIcon />
-                    <span className="lbl">{last && !first ? `Out · ${s.b.title}` : s.b.title}</span>
+                    <span className="lbl">{b.title}</span>
                   </button>
                 );
               })}
