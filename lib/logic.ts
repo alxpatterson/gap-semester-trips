@@ -298,6 +298,38 @@ export type ScheduleBlock<T> = {
   cols: number;
 };
 
+/** A stay's hotel, for telling whether two bookings are the same place: the title before any " — note". */
+const hotelOf = (title: string) => title.split(/\s+[—–-]\s+|\s*\(/)[0].trim().toLowerCase();
+
+/**
+ * For the calendar only: stays at the same hotel that run back to back (one checks out the day the
+ * next checks in) are drawn as one stay, from the first check-in to the last check-out, under the
+ * first booking's id and the hotel's name. The bookings themselves are left alone everywhere else.
+ */
+export function mergeStays<T extends Pick<Booking, "type" | "date" | "end_date" | "title" | "provider">>(bookings: T[]): T[] {
+  const stays = bookings.filter((b) => b.type === "stay" && b.date).sort((a, b) => a.date!.localeCompare(b.date!));
+  const merged = new Map<T, T>();
+  const dropped = new Set<T>();
+  let run: T | null = null;
+  let head: T | null = null;
+  for (const b of stays) {
+    const end = run && (run.end_date && run.end_date > run.date! ? run.end_date : run.date!);
+    if (run && head && end === b.date && hotelOf(b.title) === hotelOf(head.title) && (b.provider || "") === (head.provider || "")) {
+      run = { ...run, end_date: b.end_date && b.end_date > b.date! ? b.end_date : b.date } as T;
+      dropped.add(b);
+    } else {
+      if (head && run !== head) merged.set(head, run!);
+      head = run = b;
+      continue;
+    }
+    // Name the run after the hotel, the shortest title in it ("The Standard, London").
+    if (b.title.length < run.title.length) run = { ...run, title: b.title } as T;
+  }
+  if (head && run && run !== head) merged.set(head, run);
+  if (!merged.size) return bookings;
+  return bookings.filter((b) => !dropped.has(b)).map((b) => merged.get(b) ?? b);
+}
+
 /**
  * One day laid out by the hour. A booking with a time it can read becomes a block from that time to
  * its arrival (or a guessed length); an overnight journey shows on both days, cut at midnight.

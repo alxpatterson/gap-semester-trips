@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
 
 import {
   BOOKING_TYPES,
   categoryOf,
   bookingsOn,
   daySchedule,
+  mergeStays,
   dayStops,
   addDays,
   DOWS_LONG,
@@ -175,7 +176,7 @@ export function CalendarPanel({
   range,
   currency,
   trips,
-  bookings,
+  bookings: booked,
   loaded,
   today,
   onView,
@@ -202,6 +203,8 @@ export function CalendarPanel({
   /** Set when the person can edit: the day view's right-click menu. */
   onAdd?: (what: "trip" | "booking", date: string, time?: string) => void;
 }) {
+  // Back-to-back nights at one hotel draw as one stay; the bookings list still shows each.
+  const bookings = useMemo(() => mergeStays(booked), [booked]);
   const all = view === "all";
   const openDay = (d: string) => {
     onAnchor(d);
@@ -643,7 +646,7 @@ export function HomeWeek({
   anchor,
   range,
   trips,
-  bookings,
+  bookings: booked,
   today,
   onAnchor,
   onOpenDay,
@@ -664,6 +667,8 @@ export function HomeWeek({
   onBooking: (id: string) => void;
   onPickDays?: (start: string, end: string) => void;
 }) {
+  // Back-to-back nights at one hotel draw as one stay; the bookings list still shows each.
+  const bookings = useMemo(() => mergeStays(booked), [booked]);
   const prev = shiftAnchor("week", anchor, -1);
   const next = shiftAnchor("week", anchor, 1);
   const thisWeek = viewDays("week", anchor).includes(today);

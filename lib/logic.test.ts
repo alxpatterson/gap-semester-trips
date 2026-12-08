@@ -4,6 +4,7 @@ import {
   parseMonthDay,
   guessBookingType,
   daySchedule,
+  mergeStays,
   bookingsOn,
   bookingWhen,
   budgetSummary,
@@ -500,3 +501,22 @@ describe("dayStops", () => {
   });
 });
 
+
+describe("mergeStays", () => {
+  const st = (id: string, title: string, date: string, end_date: string, provider = "Hyatt") => ({ id, type: "stay" as const, title, provider, date, end_date });
+  it("draws back-to-back nights at the same hotel as one stay", () => {
+    const a = st("a", "The Standard, London", "2026-12-31", "2027-01-02");
+    const b = st("b", "The Standard, London — Jan 2 night", "2027-01-02", "2027-01-03");
+    const c = st("c", "Hôtel WYLD, Paris", "2027-01-03", "2027-01-05", "WYLD");
+    const out = mergeStays([b, c, a]);
+    expect(out.map((x) => [x.id, x.title, x.date, x.end_date])).toEqual([
+      ["c", "Hôtel WYLD, Paris", "2027-01-03", "2027-01-05"],
+      ["a", "The Standard, London", "2026-12-31", "2027-01-03"],
+    ]);
+    expect(a.end_date).toBe("2027-01-02");
+  });
+  it("keeps stays apart when there is a gap or a different hotel", () => {
+    const list = [st("a", "The Standard", "2027-01-01", "2027-01-02"), st("b", "The Standard", "2027-01-03", "2027-01-04"), st("c", "Other", "2027-01-04", "2027-01-05")];
+    expect(mergeStays(list)).toBe(list);
+  });
+});
