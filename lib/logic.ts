@@ -130,6 +130,24 @@ export function clockRange(b: Pick<Booking, "time" | "arrive_time">) {
   return s.ap === e.ap ? `${s.t} – ${e.t}${e.ap}` : `${s.t}${s.ap} – ${e.t}${e.ap}`;
 }
 
+/** Two times of day, in minutes after midnight, the Google Calendar way: "3 – 5pm". */
+export function clockSpan(startMin: number, endMin: number) {
+  const s = clock(startMin);
+  const e = clock(endMin);
+  return s.ap === e.ap && endMin < 24 * 60 ? `${s.t} – ${e.t}${e.ap}` : `${s.t}${s.ap} – ${e.t}${e.ap}`;
+}
+
+/**
+ * What a calendar block says for its time: always a start and an end. A real arrival is used as
+ * the end (even the next morning's); otherwise the block's guessed length. A guessed start gets "≈".
+ */
+export function blockTime(blk: Pick<ScheduleBlock<Pick<Booking, "arrive_time">>, "b" | "start" | "end" | "fromBefore" | "guessed">) {
+  if (blk.fromBefore) return clockUntil(blk.b);
+  const arrives = parseTime(blk.b.arrive_time);
+  const end = arrives ? arrives.h * 60 + arrives.m : blk.end;
+  return (blk.guessed ? "≈ " : "") + clockSpan(blk.start, end);
+}
+
 /** Just the end, for the second day of an overnight journey: "until 7am". */
 export function clockUntil(b: Pick<Booking, "arrive_time">) {
   const z = parseTime(b.arrive_time);
@@ -314,6 +332,25 @@ export function parseTime(time: string): { h: number; m: number } | null {
 /** Fallback length for a timed booking with no arrival time — a guess, so keep it modest. */
 export const GUESS_HOURS: Record<BookingType, number> = { flight: 2, train: 2, bus: 2, car: 2, boat: 2, activity: 2, food: 2, stay: 1, other: 1 };
 
+/**
+ * Where on the day a booking with no readable time is drawn: a word in its time ("morning",
+ * "dinner") if there is one, else a likely hour for its type. Always shown as a guess (≈).
+ */
+export function guessStart(b: Pick<Booking, "type" | "time">) {
+  const t = (b.time ?? "").toLowerCase();
+  const words: [RegExp, number][] = [
+    [/morning|breakfast|\bam\b/, 9],
+    [/noon|lunch|midday/, 12],
+    [/afternoon/, 14],
+    [/evening/, 18],
+    [/dinner|supper/, 19],
+    [/night|late/, 21],
+  ];
+  for (const [re, h] of words) if (re.test(t)) return h * 60;
+  const byType: Record<BookingType, number> = { flight: 9, train: 9, bus: 9, car: 9, boat: 9, activity: 10, food: 19, stay: 15, other: 12 };
+  return byType[b.type] * 60;
+}
+
 /** "14:30" from minutes after midnight; 24:00 stays 24:00 so a block running to midnight reads right. */
 export const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
@@ -324,6 +361,8 @@ export type ScheduleBlock<T> = {
   /** Started the day before (an overnight journey landing today) or runs past midnight. */
   fromBefore: boolean;
   intoAfter: boolean;
+  /** No readable time: drawn at guessStart(), so the time shown is an assumption. */
+  guessed: boolean;
   col: number; // side-by-side position among the blocks it overlaps
   cols: number;
 };
@@ -380,13 +419,12 @@ export function timeWindow(blocks: { start: number; end: number; fromBefore: boo
 /**
  * One day laid out by the hour. A booking with a time it can read becomes a block from that time to
  * its arrival (or a guessed length); an overnight journey shows on both days, cut at midnight.
- * Anything else without a readable time goes in `allDay`. A stay is never a block: every stay
+ * One without a readable time is placed at guessStart() and marked `guessed`. A stay is never a block: every stay
  * covering the day goes in `stays`, shown across the top, with whether today is check-in, a night
  * in the middle or check-out.
  * Overlapping blocks share the width, each cluster split into as many columns as it needs.
  */
 export function daySchedule<T extends Pick<Booking, "date" | "end_date" | "type" | "time" | "arrive_time">>(bookings: T[], day: string) {
-  const allDay: T[] = [];
   const stays: { b: T; phase: "in" | "stay" | "out"; night: number }[] = [];
   const timed: Omit<ScheduleBlock<T>, "col" | "cols">[] = [];
   for (const b of bookings) {
@@ -407,15 +445,16 @@ export function daySchedule<T extends Pick<Booking, "date" | "end_date" | "type"
 
     if (b.date === day) {
       if (!at) {
-        allDay.push(b);
+        const start = guessStart(b);
+        timed.push({ b, start, end: Math.min(24 * 60, start + GUESS_HOURS[b.type] * 60), fromBefore: false, intoAfter: false, guessed: true });
       } else {
         const end = arrives ? (lands === day ? arriveMin : 24 * 60) : Math.min(24 * 60, startMin + GUESS_HOURS[b.type] * 60);
-        timed.push({ b, start: startMin, end: Math.max(end, startMin + 30), fromBefore: false, intoAfter: lands > day || startMin + GUESS_HOURS[b.type] * 60 > 24 * 60 });
+        timed.push({ b, start: startMin, end: Math.max(end, startMin + 30), fromBefore: false, intoAfter: lands > day || startMin + GUESS_HOURS[b.type] * 60 > 24 * 60, guessed: false });
       }
     } else if (at && arrives && b.date < day && lands >= day) {
       // An overnight journey still under way: from midnight until it lands (or all of today).
       const end = lands === day ? arriveMin : 24 * 60;
-      if (end > 0) timed.push({ b, start: 0, end: Math.max(end, 30), fromBefore: true, intoAfter: lands > day });
+      if (end > 0) timed.push({ b, start: 0, end: Math.max(end, 30), fromBefore: true, intoAfter: lands > day, guessed: false });
     }
   }
 
@@ -442,7 +481,7 @@ export function daySchedule<T extends Pick<Booking, "date" | "end_date" | "type"
   // Checking out reads before the night you check in somewhere new.
   const order = { out: 0, stay: 1, in: 2 };
   stays.sort((p, q) => order[p.phase] - order[q.phase]);
-  return { allDay, stays, timed: placed };
+  return { stays, timed: placed };
 }
 
 // ---------- Access ----------

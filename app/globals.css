@@ -192,8 +192,6 @@ a { color: var(--link); }
 .wgut { position: sticky; left: 0; z-index: 3; background: var(--surface); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .wgut.place { background: var(--soft); border-bottom-width: 2px; }
 .wgut.wtimes span { position: absolute; right: 5px; transform: translateY(-50%); font-size: 10px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.wallday { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 3px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.wallday.today { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .bar.gap { background: none; pointer-events: none; }
 /* Where you sleep: a row of its own at the top of each day, between the trip bars and the bookings. */
 .wstay { display: flex; gap: 2px; min-height: 32px; align-items: center; min-width: 0; padding: 5px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -221,6 +219,8 @@ a { color: var(--link); }
 .wgrid .wbk.tblk { position: absolute; margin: 0; display: flex; flex-direction: column; overflow: hidden; padding: 2px 5px; z-index: 1; }
 .wgrid .wbk.tblk:hover { z-index: 2; }
 .wbk.tblk.short { padding-block: 0; }
+/* No time set: drawn at a likely hour, so the edge is dashed and the time reads "≈". */
+.wbk.tblk.guessed, .hblock.guessed { border-left-style: dashed; }
 .wbk.tblk.short .n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wbk.tblk.short .n .tm { display: inline; }
 @media (min-width: 640px) { .wplace .bar.cont .lbl, .wstay .bar.cont .lbl { visibility: hidden; } }
@@ -641,9 +641,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 
 /* Click or drag across days to add something: the days in the selection are washed in the accent. */
 .grid, .wgrid { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-.cell, .wdow, .wplace, .wstay, .wallday, .wcell { cursor: cell; }
+.cell, .wdow, .wplace, .wstay, .wcell { cursor: cell; }
 .cell:hover:not(.out), .wcell:hover { background-color: color-mix(in srgb, var(--accent) 10%, transparent); }
-.cell.sel, .wdow.sel, .wplace.sel, .wstay.sel, .wallday.sel, .wcell.sel { background-color: color-mix(in srgb, var(--accent) 38%, var(--surface)); }
+.cell.sel, .wdow.sel, .wplace.sel, .wstay.sel, .wcell.sel { background-color: color-mix(in srgb, var(--accent) 38%, var(--surface)); }
 
 /* Home: the lists that used to sit beside the calendar, now columns of their own. */
 .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; align-items: start; }
@@ -679,9 +679,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .dstay .n { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dstay .ttl { font-weight: 700; font-size: 14px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .dstay .sub { font-size: 12.5px; font-variant-numeric: tabular-nums; color: color-mix(in srgb, var(--kc) 40%, var(--ink)); overflow-wrap: anywhere; }
-.allday { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
-.allday-t { font-size: 12px; font-weight: 700; color: var(--ink); margin-right: 6px; }
-.allday .wbk { width: auto; max-width: 100%; margin: 0 6px 0 0; padding: 4px 8px; }
 .hours-scroll { max-height: min(640px, 66vh); overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overscroll-behavior: contain; }
 .hours { position: relative; }
 .hour { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
@@ -708,7 +705,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .ctx-menu { position: fixed; z-index: 30; min-width: 220px; background: var(--surface); border-radius: var(--r-md); box-shadow: var(--shadow), 0 10px 28px rgba(0,0,0,.16); padding: 5px; display: flex; flex-direction: column; animation: peek-in .12s ease-out; transform-origin: top left; }
 .ctx-menu button { border: 0; background: transparent; text-align: left; padding: 9px 11px; border-radius: var(--r-sm); font-size: 14px; color: var(--ink); }
 .ctx-menu button:hover, .ctx-menu button:focus-visible { background: var(--soft); }
-.cell, .wdow, .wplace, .wstay, .wallday, .wcell { cursor: pointer; }
+.cell, .wdow, .wplace, .wstay, .wcell { cursor: pointer; }
 
 /* ---------- Home sheet: trips as rows you type into, like the planning spreadsheet ---------- */
 .psheet-panel { padding: 18px 0 8px; }

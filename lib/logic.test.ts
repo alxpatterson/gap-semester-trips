@@ -4,6 +4,7 @@ import {
   parseMonthDay,
   guessBookingType,
   daySchedule,
+  blockTime,
   timeWindow,
   clockRange,
   clockUntil,
@@ -393,17 +394,29 @@ describe("daySchedule", () => {
   type B = Pick<Booking, "date" | "end_date" | "type" | "time" | "arrive_time"> & { id: string };
   const b = (id: string, p: Partial<B>): B => ({ id, date: "2027-02-10", end_date: null, type: "activity", time: "", arrive_time: "", ...p });
 
-  it("puts untimed bookings in all day", () => {
-    const { allDay, timed } = daySchedule([b("a", { time: "morning" })], "2027-02-10");
-    expect(allDay.map((x) => x.id)).toEqual(["a"]);
-    expect(timed).toEqual([]);
+  it("places untimed bookings at a guessed hour", () => {
+    const { timed } = daySchedule([b("a", { time: "morning" }), b("t", { type: "train" }), b("f", { type: "food", date: "2027-02-10" })], "2027-02-10");
+    expect(timed.map((x) => [x.b.id, x.start, x.end, x.guessed])).toEqual([
+      ["a", 540, 660, true],
+      ["t", 540, 660, true],
+      ["f", 1140, 1260, true],
+    ]);
+    expect(blockTime(timed[1])).toBe("≈ 9 – 11am");
+  });
+
+  it("always gives a block a start and an end", () => {
+    const [x] = daySchedule([b("a", { time: "15:00" })], "2027-02-10").timed;
+    expect(blockTime(x)).toBe("3 – 5pm");
+    const [f] = daySchedule([b("f", { type: "flight", time: "22:00", arrive_time: "06:10" })], "2027-02-10").timed;
+    expect(blockTime(f)).toBe("10pm – 6:10am");
+    const [late] = daySchedule([b("l", { time: "23:00" })], "2027-02-10").timed;
+    expect(blockTime(late)).toBe("11pm – 12am");
   });
 
   it("keeps stays out of the timeline, on every day they cover", () => {
     const s = b("s", { type: "stay", date: "2027-02-07", end_date: "2027-02-10", time: "15:00" });
     const on = (d: string) => daySchedule([s], d);
     expect(on("2027-02-07").timed).toEqual([]);
-    expect(on("2027-02-07").allDay).toEqual([]);
     expect(on("2027-02-07").stays.map((x) => x.phase)).toEqual(["in"]);
     expect(on("2027-02-08").stays.map((x) => [x.phase, x.night])).toEqual([["stay", 2]]);
     expect(on("2027-02-10").stays.map((x) => x.phase)).toEqual(["out"]);

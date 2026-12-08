@@ -7,6 +7,7 @@ import {
   categoryOf,
   bookingsOn,
   daySchedule,
+  blockTime,
   timeWindow,
   mergeStays,
   dayStops,
@@ -27,7 +28,6 @@ import {
   rangeMonths,
   shiftAnchor,
   clockRange,
-  clockUntil,
   tripsOn,
   tripEnd,
   viewDays,
@@ -357,7 +357,7 @@ function DayView({
   onAdd?: (what: "trip" | "booking", date: string, time?: string) => void;
 }) {
   const here = tripsOn(trips, anchor);
-  const { allDay, stays, timed } = daySchedule(bookings, anchor);
+  const { stays, timed } = daySchedule(bookings, anchor);
   const scroller = useRef<HTMLDivElement>(null);
   const hours = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; time?: string } | null>(null);
@@ -466,16 +466,6 @@ function DayView({
             </button>
           );
         })}
-        {allDay.length > 0 && (
-          <div className="allday">
-            <span className="allday-t">All day</span>
-            {allDay.map((b) => (
-              <button key={b.id} className={`wbk c-${categoryOf(b.type)}`} onClick={() => onBooking(b.id)}>
-                <span className="n">{b.title}</span>
-              </button>
-            ))}
-          </div>
-        )}
       </div>
 
       <div className="hours-scroll" ref={scroller}>
@@ -487,21 +477,23 @@ function DayView({
           ))}
           {anchor === today && <div className="now-line" style={{ top: (nowMin / 60) * HOUR }} aria-hidden="true" />}
           <div className="blocks">
-            {timed.map(({ b, start, end, col, cols, fromBefore, intoAfter }) => {
+            {timed.map((blk) => {
+              const { b, start, end, col, cols, fromBefore, intoAfter, guessed } = blk;
               const short = end - start < 50;
+              const when = blockTime(blk);
               return (
                 <button
                   key={b.id}
-                  className={`hblock c-${categoryOf(b.type)} ${short ? "short" : ""} ${fromBefore ? "cut-top" : ""} ${intoAfter ? "cut-bot" : ""}`}
+                  className={`hblock c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""} ${fromBefore ? "cut-top" : ""} ${intoAfter ? "cut-bot" : ""}`}
                   style={{ top: (start / 60) * HOUR + 1, height: ((end - start) / 60) * HOUR - 2, left: `${(col / cols) * 100}%`, width: `calc(${100 / cols}% - 4px)` }}
                   onClick={() => onBooking(b.id)}
-                  title={`${b.title} · ${hhmm(start)}–${hhmm(end)}`}
+                  title={`${b.title} · ${when}${guessed ? " (no time set)" : ""}`}
                 >
                   <span className="ttl">
                     {b.title}
-                    {short && <span className="tm">, {fromBefore ? clockUntil(b) : clockRange(b)}</span>}
+                    {short && <span className="tm">, {when}</span>}
                   </span>
-                  {!short && <span className="tm">{fromBefore ? clockUntil(b) : clockRange(b)}</span>}
+                  {!short && <span className="tm">{when}</span>}
                   {!short && (b.provider || Number(b.cost) > 0) && (
                     <span className="sub">{[b.provider, Number(b.cost) > 0 ? money(b.cost, currency) : ""].filter(Boolean).join(" · ")}</span>
                   )}
@@ -635,21 +627,6 @@ function WeekGrid({
               })}
             </div>
           ))}
-        {sched.some((x) => x.allDay.length > 0) && (
-          <>
-            {gutter("g-a", "allday")}
-            {days.map((d, col) => (
-              <div key={`a-${d}`} data-day={d} data-peek={d} className={`wallday ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
-                {sched[col].allDay.map((b) => (
-                  <button key={b.id} className={`wbk c-${categoryOf(b.type)}`} title={`${b.title} · ${BOOKING_TYPES[b.type]}`} onClick={() => onBooking(b.id)}>
-                    <span className="n">{b.title}</span>
-                    {b.time && <span className="tm">{b.time}</span>}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </>
-        )}
         <div className="wgut wtimes" style={{ height: at(hi) }} aria-hidden="true">
           {hourMarks.map((m) => (
             <span key={m} style={{ top: at(m) }}>
@@ -665,17 +642,18 @@ function WeekGrid({
             className={`wcell ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}
             style={{ height: at(hi), backgroundSize: `100% ${PX}px` }}
           >
-            {sched[col].timed.map(({ b, start, end, col: c, cols, fromBefore }) => {
+            {sched[col].timed.map((blk) => {
+              const { b, start, end, col: c, cols, guessed } = blk;
               const top = at(start);
               const h = Math.max(at(end) - top, mini ? 14 : 18);
-              const when = fromBefore ? clockUntil(b) : clockRange(b);
+              const when = blockTime(blk);
               const short = h < (mini ? 30 : 36);
               return (
                 <button
                   key={b.id}
-                  className={`wbk tblk c-${categoryOf(b.type)} ${short ? "short" : ""}`}
+                  className={`wbk tblk c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""}`}
                   style={{ top, height: h - 2, left: `calc(${(c / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)` }}
-                  title={`${b.title} · ${when}`}
+                  title={`${b.title} · ${when}${guessed ? " (no time set)" : ""}`}
                   onClick={() => onBooking(b.id)}
                 >
                   <span className="n">
