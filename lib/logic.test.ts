@@ -4,6 +4,7 @@ import {
   parseMonthDay,
   guessBookingType,
   daySchedule,
+  timeWindow,
   clockRange,
   clockUntil,
   mergeStays,
@@ -533,5 +534,18 @@ describe("clockRange", () => {
     expect(clockRange({ time: "morning", arrive_time: "" })).toBe("morning");
     expect(clockRange({ time: "", arrive_time: "" })).toBe("");
     expect(clockUntil({ arrive_time: "06:10" })).toBe("until 6:10am");
+  });
+});
+
+describe("timeWindow", () => {
+  const blk = (start: number, end: number, fromBefore = false, intoAfter = false) => ({ start, end, fromBefore, intoAfter });
+  it("shows 8am to 10pm, stretched to fit what's on", () => {
+    expect(timeWindow([])).toEqual({ lo: 480, hi: 1320 });
+    expect(timeWindow([blk(6 * 60 + 30, 8 * 60), blk(22 * 60, 23 * 60 + 15)])).toEqual({ lo: 360, hi: 1440 });
+  });
+  it("doesn't stretch to midnight for an overnight journey's cut ends", () => {
+    expect(timeWindow([blk(20 * 60, 24 * 60, false, true), blk(0, 7 * 60, true, false)])).toEqual({ lo: 480, hi: 1320 });
+    expect(timeWindow([blk(21 * 60 + 30, 24 * 60, false, true)])).toEqual({ lo: 480, hi: 1380 });
+    expect(timeWindow([blk(23 * 60, 24 * 60, false, true)])).toEqual({ lo: 480, hi: 1440 });
   });
 });

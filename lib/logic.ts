@@ -361,6 +361,23 @@ export function mergeStays<T extends Pick<Booking, "type" | "date" | "end_date" 
 }
 
 /**
+ * The hours a week's timeline should show: 8am to 10pm, stretched to the whole hour around anything
+ * earlier or later. An overnight journey's cut ends (midnight on either side) don't stretch it; its
+ * block is clipped to the window instead, but anything starting late gets at least its first hour.
+ */
+export function timeWindow(blocks: { start: number; end: number; fromBefore: boolean; intoAfter: boolean }[]) {
+  let lo = 8 * 60;
+  let hi = 22 * 60;
+  for (const t of blocks) {
+    if (!t.fromBefore) lo = Math.min(lo, Math.floor(t.start / 60) * 60);
+    // Always room for at least the first hour of whatever starts, so a late start is never clipped away.
+    if (!t.fromBefore) hi = Math.max(hi, Math.min(24 * 60, Math.ceil((t.start + 60) / 60) * 60));
+    if (!t.intoAfter) hi = Math.max(hi, Math.ceil(t.end / 60) * 60);
+  }
+  return { lo, hi: Math.max(hi, lo + 60) };
+}
+
+/**
  * One day laid out by the hour. A booking with a time it can read becomes a block from that time to
  * its arrival (or a guessed length); an overnight journey shows on both days, cut at midnight.
  * Anything else without a readable time goes in `allDay`. A stay is never a block: every stay
