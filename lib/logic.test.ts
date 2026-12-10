@@ -33,6 +33,7 @@ import {
   viewDays,
   viewRange,
   viewTitle,
+  tripBookingGroups,
   tripBookingOrder,
 } from "./logic";
 import { normalizeBooking, processedIds, rowsOf, sharedTripFor, SyncError, updatableFields, type SharedTrip } from "./sync";
@@ -560,5 +561,23 @@ describe("timeWindow", () => {
     expect(timeWindow([blk(20 * 60, 24 * 60, false, true), blk(0, 7 * 60, true, false)])).toEqual({ lo: 480, hi: 1320 });
     expect(timeWindow([blk(21 * 60 + 30, 24 * 60, false, true)])).toEqual({ lo: 480, hi: 1380 });
     expect(timeWindow([blk(23 * 60, 24 * 60, false, true)])).toEqual({ lo: 480, hi: 1440 });
+  });
+});
+
+describe("tripBookingGroups", () => {
+  const bk = (id: string, type: Booking["type"], date: string | null, time = "") => ({ id, type, date, time });
+  it("splits into transportation, accommodation, then food & activities, leaving out empty groups", () => {
+    const list = [
+      bk("dinner", "food", "2027-01-23", "20:00"),
+      bk("misc", "other", "2027-01-22"),
+      bk("museum", "activity", "2027-01-23", "10:00"),
+      bk("out", "flight", "2027-01-22", "07:15"),
+      bk("home", "train", "2027-01-24", "18:00"),
+    ];
+    expect(tripBookingGroups(list).map((g) => [g.label, g.items.map((b) => b.id)])).toEqual([
+      ["Transportation", ["out", "home"]],
+      ["Food & activities", ["misc", "museum", "dinner"]],
+    ]);
+    expect(tripBookingGroups([])).toEqual([]);
   });
 });

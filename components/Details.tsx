@@ -1,6 +1,6 @@
 "use client";
 
-import { BOOKING_TYPES, bookingWhen, dayNum, fmtDate, fmtRange, KINDS, money, timeSpan, tripBookingOrder, tripEnd } from "@/lib/logic";
+import { BOOKING_TYPES, bookingWhen, dayNum, fmtDate, fmtRange, KINDS, money, timeSpan, tripBookingGroups, tripEnd } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
 import { AddToCalendar, BookingPill, CopyCode, DeleteButton, TypeTile } from "./ui";
 
@@ -28,7 +28,7 @@ export function TripDetail({
   who?: (bookingId: string) => string[];
 }) {
   const days = trip.start_date ? dayNum(tripEnd(trip)!) - dayNum(trip.start_date) + 1 : 0;
-  const list = tripBookingOrder(bookings.filter((b) => b.trip_id === trip.id));
+  const groups = tripBookingGroups(bookings.filter((b) => b.trip_id === trip.id));
   return (
     <>
       <dl className="facts">
@@ -65,22 +65,29 @@ export function TripDetail({
       )}
       {!external && <div className="section-t">Bookings</div>}
       {!external && (
-        <div className="trip-bk">
-          {list.length === 0 && <p className="empty" style={{ padding: "4px 0" }}>No bookings on this trip yet.</p>}
-          {list.map((b) => {
-            const people = who?.(b.id);
-            return (
-              <button key={b.id} onClick={() => onOpenBooking(b.id)}>
-                <TypeTile type={b.type} />
-                <span className="n">
-                  <span className="ttl">{b.title}</span>
-                  <span className="sub">{[b.date ? fmtDate(b.date) : "No date", timeSpan(b), BOOKING_TYPES[b.type]].filter(Boolean).join(" · ")}</span>
-                  {people && <span className="sub">{people.length ? people.join(", ") : "Nobody marked on it yet"}</span>}
-                </span>
-                <BookingPill status={b.status} />
-              </button>
-            );
-          })}
+        <div className="trip-groups">
+          {groups.length === 0 && <p className="empty" style={{ padding: "4px 0" }}>No bookings on this trip yet.</p>}
+          {groups.map((g) => (
+            <section key={g.key} className="trip-group">
+              <div className="trip-group-t">{g.label}</div>
+              <div className="trip-bk">
+                {g.items.map((b) => {
+                  const people = who?.(b.id);
+                  return (
+                    <button key={b.id} onClick={() => onOpenBooking(b.id)}>
+                      <TypeTile type={b.type} />
+                      <span className="n">
+                        <span className="ttl">{b.title}</span>
+                        <span className="sub">{[b.date ? fmtDate(b.date) : "No date", timeSpan(b), BOOKING_TYPES[b.type]].filter(Boolean).join(" · ")}</span>
+                        {people && <span className="sub">{people.length ? people.join(", ") : "Nobody marked on it yet"}</span>}
+                      </span>
+                      <BookingPill status={b.status} />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
       )}
       {canEdit && !external && (

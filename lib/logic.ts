@@ -73,6 +73,29 @@ export function tripBookingOrder<B extends Pick<Booking, "type" | "date" | "time
   return [...list].sort((a, b) => rank(a) - rank(b) || when(a).localeCompare(when(b)));
 }
 
+/**
+ * A trip's bookings split into the three groups its detail view shows under small headings:
+ * how you get there, where you sleep, and what you eat and do (other bookings join that last).
+ * Each group keeps `tripBookingOrder`'s date and time order; empty groups are left out.
+ */
+export const TRIP_GROUPS = [
+  ["transport", "Transportation"],
+  ["stay", "Accommodation"],
+  ["doing", "Food & activities"],
+] as const;
+export type TripGroup = (typeof TRIP_GROUPS)[number][0];
+
+export function tripBookingGroups<B extends Pick<Booking, "type" | "date" | "time">>(
+  list: B[],
+): { key: TripGroup; label: string; items: B[] }[] {
+  const groupOf = (b: B): TripGroup =>
+    categoryOf(b.type) === "transport" ? "transport" : b.type === "stay" ? "stay" : "doing";
+  const sorted = tripBookingOrder(list);
+  return TRIP_GROUPS.map(([key, label]) => ({ key, label, items: sorted.filter((b) => groupOf(b) === key) })).filter(
+    (g) => g.items.length > 0,
+  );
+}
+
 // ---------- Dates (all YYYY-MM-DD strings, compared as UTC day numbers) ----------
 export const dayNum = (d: string) =>
   Math.floor(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5);
