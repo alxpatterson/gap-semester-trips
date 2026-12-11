@@ -5,12 +5,13 @@
  * cookie, so the token in the URL is all there is. Replacing the calendar link in Trip settings
  * replaces this one too, and the sheet's formula then needs the new link.
  *
- * `?view=days` gives the same plan one day per row instead, for a second tab.
+ * `?view=days` gives the same plan one day per row instead, and `?view=bookings` the bookings alone,
+ * each for a tab of its own.
  *
  * Read-only, service key, one plan — exactly what /calendar/<token>.ics can already see, plus to-dos.
  */
 import { createClient } from "@supabase/supabase-js";
-import { daysCsv, sheetCsv } from "@/lib/sheet";
+import { bookingsCsv, daysCsv, sheetCsv } from "@/lib/sheet";
 import type { Booking, Task, Trip } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -42,16 +43,14 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
 
   const p = plan.data as { name: string; start_date?: string | null; end_date?: string | null };
   const updatedAt = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
-  const days = new URL(req.url).searchParams.get("view") === "days";
-  const body = days
-    ? daysCsv({ planName: p.name, plan: p, trips: (trips.data ?? []) as Trip[], bookings: (bookings.data ?? []) as Booking[], updatedAt })
-    : sheetCsv({
-    planName: p.name,
-    trips: (trips.data ?? []) as Trip[],
-    bookings: (bookings.data ?? []) as Booking[],
-    tasks: tasks.error ? [] : ((tasks.data ?? []) as Task[]),
-    updatedAt,
-  });
+  const view = new URL(req.url).searchParams.get("view");
+  const rows = { planName: p.name, trips: (trips.data ?? []) as Trip[], bookings: (bookings.data ?? []) as Booking[], updatedAt };
+  const body =
+    view === "days"
+      ? daysCsv({ ...rows, plan: p })
+      : view === "bookings"
+        ? bookingsCsv(rows)
+        : sheetCsv({ ...rows, tasks: tasks.error ? [] : ((tasks.data ?? []) as Task[]) });
 
   return new Response(body, {
     status: 200,

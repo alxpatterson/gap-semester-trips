@@ -1,7 +1,8 @@
 /**
- * The plan as one CSV file, for a Google Sheet tab that reads it with
- * =IMPORTDATA("https://…/sheet/<token>.csv"). Three blocks, one under the other: trips, bookings,
- * to-dos, each with a title row and a header row.
+ * The plan as CSV files, for Google Sheet tabs that read them with
+ * =IMPORTDATA("https://…/sheet/<token>.csv"). The plain URL gives two blocks, one under the other:
+ * trips and to-dos, each with a title row and a header row. `?view=bookings` (bookingsCsv) gives the
+ * bookings alone, for their own tab, and `?view=days` (daysCsv) one row per day.
  *
  * The blocks share a column layout so the tab can be formatted by column and keep its formatting
  * as rows come and go: A is the name, B the dates as text ("12/31 – 1/2"), C the place, time or
@@ -33,7 +34,6 @@ const row = (cells: Cell[]) => cells.map(csvCell).join(",");
 /** The words in column A that mark a block's title row and its header row. */
 export const SECTION = {
   trips: { title: "Trips", first: "Trip" },
-  bookings: { title: "Bookings", first: "Booking" },
   tasks: { title: "To-dos", first: "Task" },
 } as const;
 
@@ -109,23 +109,6 @@ export function sheetCsv(input: {
   }
 
   lines.push("");
-  lines.push(row([SECTION.bookings.title]));
-  lines.push(
-    row([
-      SECTION.bookings.first, "Dates", "Time", "Status", "Type", "Trip", "Provider", "Notes", "Cost",
-      "Arrives", "Confirmation", "Link", "Added from",
-    ]),
-  );
-  for (const b of byDate(input.bookings, (b) => b.date, (b) => b.title))
-    lines.push(
-      row([
-        b.title, dateRange(b.date, b.end_date), b.time, label(BOOKING_STATUS, b.status), label(BOOKING_TYPE, b.type),
-        trip(b.trip_id), b.provider, b.notes, Number(b.cost) || 0, b.arrive_time ?? "", b.confirmation, b.link,
-        label(SOURCE, b.source),
-      ]),
-    );
-
-  lines.push("");
   lines.push(row([SECTION.tasks.title]));
   lines.push(row([SECTION.tasks.first, "Due", "Trip", "Status", "Assignee"]));
   for (const t of byDate(input.tasks, (t) => t.due, (t) => t.title))
@@ -135,7 +118,35 @@ export function sheetCsv(input: {
 }
 
 /**
- * The plan one day per row, for the sheet's "Schedule (from app)" tab: /sheet/<token>.csv?view=days,
+ * The bookings alone, for the sheet's "Bookings from the app" tab: /sheet/<token>.csv?view=bookings,
+ * read into B1. A title line, a header row, then every booking in date order. The tab colours each
+ * row's Type cell by category and the Status cell when it isn't booked, finding both by the words
+ * in BOOKINGS_HEADER's columns (E Type, D Status in the CSV; F and E in the sheet), and finds the
+ * header row by BOOKINGS_HEADER[0], so change these together with the sheet.
+ */
+export const BOOKINGS_HEADER = [
+  "Booking", "Dates", "Time", "Status", "Type", "Trip", "Provider", "Notes", "Cost", "Arrives", "Confirmation",
+  "Link", "Added from",
+];
+
+export function bookingsCsv(input: { planName: string; trips: Trip[]; bookings: Booking[]; updatedAt: string }): string {
+  const tripTitle = new Map(input.trips.map((t) => [t.id, t.title]));
+  const lines: string[] = [];
+  lines.push(row([`${input.planName}: copied from the trip app ${input.updatedAt}. Edits made here are overwritten.`]));
+  lines.push(row(BOOKINGS_HEADER));
+  for (const b of byDate(input.bookings, (b) => b.date, (b) => b.title))
+    lines.push(
+      row([
+        b.title, dateRange(b.date, b.end_date), b.time, label(BOOKING_STATUS, b.status), label(BOOKING_TYPE, b.type),
+        b.trip_id ? tripTitle.get(b.trip_id) ?? "" : "", b.provider, b.notes, Number(b.cost) || 0, b.arrive_time ?? "",
+        b.confirmation, b.link, label(SOURCE, b.source),
+      ]),
+    );
+  return lines.join("\r\n") + "\r\n";
+}
+
+/**
+ * The plan one day per row, for the sheet's "Schedule from the app" tab: /sheet/<token>.csv?view=days,
  * read into B1. Laid out like the hand-made Schedule tab beside it: a title line, a header row, then
  * every day of the plan, gaps included — B the weekday, C the date (m/d/yy, which the sheet reads as
  * a date), D the trip if it's booked, E the trip either way, F where that night is spent, G
