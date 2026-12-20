@@ -241,20 +241,19 @@ export function CalendarPanel({
               <button className="allhead" onClick={() => { onAnchor(`${m}-01` < range.start ? range.start : `${m}-01`); onView("month"); }}>
                 {MONTHS_LONG[+m.slice(5) - 1]} {m.slice(0, 4)}
               </button>
-              <MonthGrid month={m} trips={trips} bookings={bookings} today={today} onTrip={onTrip} onOpenDay={openDay} onPickDays={onPickDays} />
+              <MonthGrid month={m} trips={awayFromBase(trips)} bookings={bookings} today={today} onTrip={onTrip} onOpenDay={openDay} onPickDays={onPickDays} />
             </section>
           ))}
         </div>
       ) : view === "month" ? (
-        <MonthGrid month={anchor.slice(0, 7)} trips={trips} bookings={bookings} today={today} onTrip={onTrip} onOpenDay={openDay} onPickDays={onPickDays} />
+        <MonthGrid month={anchor.slice(0, 7)} trips={awayFromBase(trips)} bookings={bookings} today={today} onTrip={onTrip} onOpenDay={openDay} onPickDays={onPickDays} />
       ) : view === "week" ? (
-        <WeekGrid anchor={anchor} trips={trips} bookings={bookings} today={today} onTrip={onTrip} onBooking={onBooking} onOpenDay={openDay} onPickDays={onPickDays} />
+        <WeekGrid anchor={anchor} trips={awayFromBase(trips)} bookings={bookings} today={today} onTrip={onTrip} onBooking={onBooking} onOpenDay={openDay} onPickDays={onPickDays} />
       ) : (
-        <DayView anchor={anchor} currency={currency} trips={trips} bookings={bookings} loaded={loaded} today={today} onTrip={onTrip} onBooking={onBooking} onAdd={onAdd} />
+        <DayView anchor={anchor} currency={currency} trips={awayFromBase(trips)} bookings={bookings} loaded={loaded} today={today} onTrip={onTrip} onBooking={onBooking} onAdd={onAdd} />
       )}
 
       <div className="legend">
-        <span className="k-base"><i />Base</span>
         <span className="k-weekend"><i />Weekend trip</span>
         <span className="k-travel"><i />Travel leg</span>
         <span className="k-other"><i />Other</span>
@@ -263,6 +262,13 @@ export function CalendarPanel({
     </div>
   );
 }
+
+/**
+ * The calendar draws only the trips away from base: the base is where you are whenever nothing else
+ * is, so drawing it under every day was just background. It still counts everywhere else (Schengen,
+ * the trip list, the sheet feed).
+ */
+const awayFromBase = (trips: Trip[]) => trips.filter((t) => t.kind !== "base");
 
 /** The card a hovered day zooms out into: where you are, then everything on it in time order. */
 function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; trips: Trip[]; bookings: Booking[] }) {
@@ -447,7 +453,7 @@ function DayView({
             <span className="d">{[t.place || KINDS[t.kind], fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
           </button>
         ))}
-        {loaded && !here.length && <p className="anone">No trip covers this day.</p>}
+        {loaded && !here.length && <p className="anone">At base.</p>}
         {stays.map(({ b, phase, night }) => {
           const n = nights(b);
           const when =
@@ -728,7 +734,7 @@ export function HomeWeek({
           </button>
         </div>
       </div>
-      <WeekGrid mini anchor={anchor} trips={trips} bookings={bookings} today={today} onTrip={onTrip} onBooking={onBooking} onOpenDay={onOpenDay} onPickDays={onPickDays} />
+      <WeekGrid mini anchor={anchor} trips={awayFromBase(trips)} bookings={bookings} today={today} onTrip={onTrip} onBooking={onBooking} onOpenDay={onOpenDay} onPickDays={onPickDays} />
     </div>
   );
 }
