@@ -15,7 +15,9 @@ import Tasks from "./Tasks";
 import { CalendarPanel, HomeWeek, TripRail } from "./Calendar";
 import { BookingDetail, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
+import ImportPlan from "./ImportPlan";
 import InstallHint from "./InstallHint";
+import { widenedRange, type Imported } from "@/lib/import";
 import MapTab from "./MapTab";
 import { squarePhoto } from "./photo";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
@@ -34,6 +36,7 @@ type View =
   | { kind: "day-pick"; start: string; end: string }
   | { kind: "country"; code: string }
   | { kind: "new-plan" }
+  | { kind: "import" }
   | { kind: "expense"; id: string }
   | { kind: "expense-form"; expense?: Partial<Expense> }
   | null;
@@ -495,6 +498,52 @@ function PlanView({
       mark ? "Marked on the map" : "Taken off the map",
     );
 
+  /**
+   * A plan from somewhere else (lib/import.ts), after its preview was confirmed. Trips go first,
+   * since bookings point at them. If the bookings then fail, the trips stay: importing the same file
+   * again finds them and adds only what's missing.
+   */
+  const importPlan = async (data: Imported) => {
+    const oops = (m: string) => {
+      setSaving(false);
+      toast(online ? `Couldn't import: ${m}` : "You're offline, so changes can't be saved");
+      return false;
+    };
+    setSaving(true);
+    const ids = new Map(data.trips.map((t) => [t.key, t.existing ?? crypto.randomUUID()]));
+    const fresh = data.trips.filter((t) => !t.existing).map(({ key, existing: _existing, ...t }) => ({ ...t, plan_id: planId, id: ids.get(key)! }));
+    const rows = data.bookings.map(({ trip, ...b }) => ({ ...b, plan_id: planId, id: crypto.randomUUID(), trip_id: trip ? ids.get(trip) ?? null : null }));
+    // The calendar shows nothing outside the plan's dates, so those move first.
+    const wider = widenedRange(range, data);
+    if (wider) {
+      const { error } = await sb.from("plans").update({ start_date: wider.start, end_date: wider.end }).eq("id", planId);
+      if (error) return oops(error.message);
+    }
+    if (fresh.length) {
+      const { error } = await sb.from("trips").insert(fresh);
+      if (error) return oops(error.message);
+    }
+    if (rows.length) {
+      const { error } = await sb.from("bookings").insert(rows);
+      if (error) {
+        await load();
+        return oops(error.message);
+      }
+    }
+    pushCalendar();
+    await load();
+    setSaving(false);
+    // Open on the first trip, not on a flight the month before it.
+    const earliest = (days: (string | null)[]) => days.filter((d) => d !== null).sort()[0];
+    const first = earliest(data.trips.map((t) => t.start_date)) ?? earliest(data.bookings.map((b) => b.date));
+    if (first) setAnchor(first);
+    setCalView("month");
+    setTab("cal");
+    setView(null);
+    toast("Imported");
+    return true;
+  };
+
   /** A whole new trip of your own. No invite code: that is only the gate on a new account. */
   const createPlan = async (data: PlanInput) => {
     setSaving(true);
@@ -597,6 +646,12 @@ function PlanView({
     sheet = (
       <Sheet title="New trip" onClose={() => setView(null)}>
         <PlanForm saving={saving} onSave={createPlan} onCancel={() => setView(null)} />
+      </Sheet>
+    );
+  } else if (view?.kind === "import") {
+    sheet = (
+      <Sheet title="Import a plan" onClose={() => setView(null)}>
+        <ImportPlan plan={plan} range={range} today={today} trips={trips} bookings={bookings} saving={saving} canEdit={canEdit} onImport={importPlan} toast={toast} />
       </Sheet>
     );
   } else if (view?.kind === "trip") {
@@ -770,6 +825,11 @@ function PlanView({
           <button className="btn small" onClick={() => setView({ kind: "new-plan" })}>
             + New trip
           </button>
+          {canEdit && (
+            <button className="btn small" onClick={() => setView({ kind: "import" })}>
+              Import a plan
+            </button>
+          )}
         </div>
         <div className="section-t">Trip settings{plan ? ` · ${plan.name}` : ""}</div>
         <PlanSettings sb={sb} plan={plan} canEdit={canEdit} onSaved={load} toast={toast} />
@@ -907,6 +967,14 @@ function PlanView({
         />
       ) : tab === "home" ? (
         <div className="home">
+        {loaded && canEdit && !trips.length && !bookings.length && (
+          <div className="banner install">
+            <span>Already planned this in a spreadsheet or a doc? Bring it in.</span>
+            <button className="btn small primary" onClick={() => setView({ kind: "import" })}>
+              Import a plan
+            </button>
+          </div>
+        )}
         <HomeWeek
           anchor={day}
           range={range}

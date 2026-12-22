@@ -105,6 +105,7 @@ a { color: var(--link); }
 
 .banner { background: var(--soft); border: 0; border-radius: var(--r-lg); padding: 12px 15px; margin-bottom: 16px; font-size: 13px; color: var(--ink); }
 .banner.install { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.banner.install > .btn { flex: none; }
 
 /* Budget */
 /* One compact strip: the figure, a thin bar, then the category filters — on one row where it fits. */
@@ -553,6 +554,21 @@ a { color: var(--link); }
 
 /* The subscribable calendar link: long, so it gets its own row and scrolls rather than wraps. */
 a.btn { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+.imp { display: flex; flex-direction: column; gap: 14px; }
+.imp-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+.imp-steps li { display: flex; flex-direction: column; gap: 8px; }
+.imp p { margin: 0; }
+.imp-file { position: relative; overflow: hidden; }
+.imp-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.imp-file:focus-within { outline: 2px solid var(--link); outline-offset: 2px; }
+.imp-warn { background: color-mix(in srgb, var(--warn) 30%, transparent); border-radius: var(--r-md); padding: 10px 12px; font-size: 13.5px; }
+.imp-warn ul { margin: 6px 0 0; padding-left: 18px; }
+.imp-trip { background: var(--soft); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.imp-trip .hd { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.imp-trip ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.imp-trip li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.imp-trip li > span { overflow-wrap: anywhere; }
+.imp-trip li > .pill { padding: 3px 7px; overflow-wrap: normal; }
 .feed { display: flex; gap: 8px; align-items: center; }
 .feed input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font-family: var(--mono); font-size: 12px; padding: 8px 10px; }
 .feed .btn { flex: none; }
