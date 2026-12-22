@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanUsername, travelsOn, whereabouts, whereLine } from "./friends";
+import { cleanUsername, handle, suggestUsername, travelsOn, whereabouts, whereLine } from "./friends";
 import type { CountryMark, Trip } from "./types";
 
 const trip = (place: string, start: string | null, end: string | null, more: Partial<Trip> = {}): Trip => ({
@@ -49,4 +49,15 @@ it("cleans a username or refuses it", () => {
   expect(cleanUsername(" @Alex_P ")).toBe("alex_p");
   expect(cleanUsername("al")).toBeNull();
   expect(cleanUsername("alex p")).toBeNull();
+});
+
+it("suggests a username from a name, or nothing", () => {
+  expect(suggestUsername("Zoë O'Brien")).toBe("zoe_o_brien");
+  expect(suggestUsername("Maximiliana Featherstonehaugh")).toBe("maximiliana_feathers");
+  expect(suggestUsername("李")).toBe("");
+});
+
+it("goes by the username, and the email only without one", () => {
+  expect(handle({ username: "bo_li", email: null })).toBe("@bo_li");
+  expect(handle({ username: null, email: "bo@x.com" })).toBe("bo@x.com");
 });

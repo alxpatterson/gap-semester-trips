@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cleanUsername, whereLine, type FriendPerson, type FriendsReply } from "@/lib/friends";
+import { cleanUsername, handle, whereLine, type FriendPerson, type FriendsReply } from "@/lib/friends";
 import { localToday } from "@/lib/logic";
 import { DeleteButton, Face } from "./ui";
 
@@ -117,8 +117,8 @@ export default function Friends({
           </button>
         </form>
         <p className="fine">
-          Once you&apos;re friends, you each see the country the other is in today and how many they&apos;ve been to, along with name, photo and
-          email. Trips and bookings stay private.
+          Once you&apos;re friends, you each see the country the other is in today and how many they&apos;ve been to, along with name, username
+          and photo. Trips and bookings stay private.
         </p>
 
         {data.incoming.length > 0 && (
@@ -128,7 +128,7 @@ export default function Friends({
               {data.incoming.map((p) => (
                 <li key={p.id} className="friend">
                   <div className="friend-row">
-                    <Person p={p} sub={p.email} />
+                    <Person p={p} />
                     <span className="row-actions tight">
                       <button className="btn small primary" disabled={off} onClick={() => act(() => sb.rpc("accept_friend", { friendship: p.id }), () => `You and ${p.name} are friends`)}>
                         Accept
@@ -149,17 +149,13 @@ export default function Friends({
             {data.friends.map((f) => (
               <li key={f.id} className="friend">
                 <button className="friend-row" aria-expanded={open === f.id} onClick={() => setOpen(open === f.id ? null : f.id)}>
-                  <Person p={f} sub={whereLine(f)} here={f.here.length > 0} />
+                  <Person p={f} where={whereLine(f)} here={f.here.length > 0} />
                   <span className="friend-count">
                     <b>{f.been}</b> {f.been === 1 ? "country" : "countries"}
                   </span>
                 </button>
                 {open === f.id && (
                   <div className="friend-more">
-                    <span>
-                      {f.username && `@${f.username} · `}
-                      {f.email}
-                    </span>
                     <DeleteButton label="Remove" disabled={off} onConfirm={() => remove(f.id, `${f.name} removed`)} />
                   </div>
                 )}
@@ -195,15 +191,16 @@ export default function Friends({
   );
 }
 
-function Person({ p, sub, here }: { p: FriendPerson; sub: string; here?: boolean }) {
+function Person({ p, where, here }: { p: FriendPerson; where?: string; here?: boolean }) {
   return (
     <span className="friend-who">
       <span className="avatar" aria-hidden="true">
-        <Face profile={{ display_name: p.name, photo: p.photo }} email={p.email} />
+        <Face profile={{ display_name: p.name, photo: p.photo }} email={p.name} />
       </span>
       <span className="friend-text">
         <b>{p.name}</b>
-        <span className={here ? "here" : undefined}>{sub}</span>
+        <span>{handle(p)}</span>
+        {where && <span className={here ? "here" : undefined}>{where}</span>}
       </span>
     </span>
   );

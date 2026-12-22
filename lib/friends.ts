@@ -11,7 +11,7 @@ export type Whereabouts = {
   been: number;
 };
 
-export type FriendPerson = { id: string; name: string; username: string | null; email: string; photo: string | null };
+export type FriendPerson = { id: string; name: string; username: string | null; /** Only while they have no username to go by. */ email: string | null; photo: string | null };
 export type Friend = FriendPerson & Whereabouts;
 export type FriendsReply = {
   on: boolean;
@@ -48,6 +48,15 @@ export function whereabouts(trips: Trip[], marks: CountryMark[], today: string):
 export function whereLine({ here, travelling }: Pick<Whereabouts, "here" | "travelling">): string {
   if (here.length) return `In ${here.map(countryName).join(" / ")}`;
   return travelling ? "Travelling, country not given" : "Not travelling today";
+}
+
+/** What sits under a friend's name: their username, or their email until they have one. */
+export const handle = (p: Pick<FriendPerson, "username" | "email">) => (p.username ? `@${p.username}` : p.email ?? "");
+
+/** A username to start from, made from a name; empty when nothing usable is left of it. */
+export function suggestUsername(name: string): string {
+  const plain = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return cleanUsername(plain.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 20).replace(/_+$/, "")) ?? "";
 }
 
 /** A username as the database will take it, or null when it can't be one. */

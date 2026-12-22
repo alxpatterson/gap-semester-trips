@@ -81,7 +81,7 @@ export async function POST(req: Request) {
     const person = (r: Row) => {
       const email = other(r);
       const p = profiles.find((x) => x.email === email);
-      return { id: r.id, name: p?.display_name || email.split("@")[0], username: p?.username ?? null, email, photo: p?.photo ?? null };
+      return { id: r.id, name: p?.display_name || email.split("@")[0], username: p?.username ?? null, email: p?.username ? null : email, photo: p?.photo ?? null };
     };
     const reply: FriendsReply = {
       on: true,

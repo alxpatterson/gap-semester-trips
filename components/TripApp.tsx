@@ -21,6 +21,7 @@ import InstallHint from "./InstallHint";
 import { widenedRange, type Imported } from "@/lib/import";
 import MapTab from "./MapTab";
 import { squarePhoto } from "./photo";
+import PickUsername from "./PickUsername";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
 import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
@@ -110,7 +111,12 @@ export default function TripApp() {
   if (sb === undefined || session === undefined) return null;
   if (sb === null) return <SetupNeeded />;
   if (!session) return <SignIn sb={sb} />;
-  return <PlanLoader sb={sb} email={session.user.email ?? ""} />;
+  return (
+    // Keyed by account, so signing in as someone else on this device asks them too.
+    <PickUsername key={session.user.id} sb={sb} session={session}>
+      <PlanLoader sb={sb} email={session.user.email ?? ""} />
+    </PickUsername>
+  );
 }
 
 function PlanLoader({ sb, email }: { sb: SupabaseClient; email: string }) {
