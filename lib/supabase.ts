@@ -13,3 +13,19 @@ export function getSupabase(): SupabaseClient | null {
   });
   return client;
 }
+
+/**
+ * Whether Google is turned on in Supabase → Authentication → Sign In / Providers. Sending someone to
+ * a provider that is off lands them on a page of raw JSON, so the button waits for a yes.
+ */
+export async function googleSignInOn(): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return false;
+  try {
+    const res = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: key } });
+    return res.ok && (await res.json())?.external?.google === true;
+  } catch {
+    return false;
+  }
+}

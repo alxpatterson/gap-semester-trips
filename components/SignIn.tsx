@@ -1,15 +1,45 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { googleSignInOn } from "@/lib/supabase";
 
-/** Email + password. Anyone can make an account; an invite code is what buys you a trip (see Onboarding). */
+/** What went wrong at Google, which comes back in the address: someone cancelling, or a setup mistake. */
+function returnedError() {
+  const p = new URLSearchParams(window.location.hash.slice(1) || window.location.search);
+  if (!p.get("error")) return "";
+  return p.get("error") === "access_denied" && !p.get("error_code") ? "Google sign-in was cancelled." : p.get("error_description") || "That sign-in didn't work. Try again.";
+}
+
+/** Google, or email + password. Anyone can make an account; an invite code is what buys you a trip (see Onboarding). */
 export function SignIn({ sb }: { sb: SupabaseClient }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"signin" | "signup" | "forgot" | "sent" | "check">("signin");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(returnedError);
+  const [google, setGoogle] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    googleSignInOn().then((on) => live && setGoogle(on));
+    // The error has been read by now; left in the address, it would show again on every refresh.
+    if (new URLSearchParams(window.location.hash.slice(1) || window.location.search).get("error")) window.history.replaceState(null, "", window.location.pathname);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // Leaves the page for Google and comes back signed in; TripApp picks the session up from the address.
+  const withGoogle = async () => {
+    setError("");
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: "google",
+      // Always ask which account: trips are shared by email, so the wrong one looks like an empty app.
+      options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" } },
+    });
+    if (error) setError(error.message);
+  };
 
   const signIn = async (e: FormEvent) => {
     e.preventDefault();
@@ -45,6 +75,15 @@ export function SignIn({ sb }: { sb: SupabaseClient }) {
     <main className="center">
       <div className="card">
         <h1>{mode === "signup" ? "Make an account" : "Travel Simply"}</h1>
+        {google && (mode === "signin" || mode === "signup") && (
+          <>
+            <button className="btn google" type="button" onClick={withGoogle}>
+              <img src="/google.svg" alt="" width={18} height={18} />
+              Continue with Google
+            </button>
+            <div className="signin-or">or use a password</div>
+          </>
+        )}
         {mode === "check" && (
           <>
             <p>
