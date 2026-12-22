@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { COUNTRIES, MAP_HEIGHT, MAP_WIDTH, projectLonLat, type Country } from "@/lib/countries";
 import { COUNTRY_PATHS } from "@/lib/world-map";
 import { CITIES } from "@/lib/cities";
+import { groupPins, type Pin } from "@/lib/friends";
 import type { CountryVisit } from "@/lib/places";
 
 /**
@@ -114,6 +115,8 @@ export type WorldMapProps = {
   focus?: { code: string; n: number };
   /** The country card, placed over the map next to whatever it describes. */
   popup?: ReactNode;
+  /** People to stand on the map (the Friends tab). With them it opens on everyone, not on Europe. */
+  people?: Pin[];
 };
 
 type View = { x: number; y: number; w: number; h: number };
@@ -158,6 +161,28 @@ function fitVisits(visits: CountryVisit[], aspect: number): View {
   return fitBox({ x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y }, aspect);
 }
 
+/** Everyone on the map, with room for the faces and names above them. */
+function fitPeople(people: Pin[], aspect: number): View {
+  if (!people.length) return fitRegion(EUROPE, aspect);
+  const pad = MAP_WIDTH / 18;
+  const xs = people.map((p) => p.x);
+  const ys = people.map((p) => p.y);
+  const x = Math.min(...xs) - pad;
+  const y = Math.min(...ys) - pad;
+  return fitBox({ x, y, w: Math.max(...xs) + pad - x, h: Math.max(...ys) + pad - y }, aspect);
+}
+
+/** A person on the map, in panel pixels: the face, and the room each takes up beside another. */
+const FACE_R = 15;
+const PERSON_W = 68;
+const PERSON_H = 52;
+/** From the spot someone is at up to the bottom of their face. */
+const PERSON_FOOT = 12;
+const PERSON_NAME_MAX = 11;
+const personX = (row: Pin[], j: number) => (j - (row.length - 1) / 2) * PERSON_W;
+const personY = (row: number) => -FACE_R - PERSON_FOOT - row * PERSON_H;
+const shortName = (name: string) => (name.length > PERSON_NAME_MAX ? `${name.slice(0, PERSON_NAME_MAX - 1).trimEnd()}…` : name);
+
 /** A country filling a comfortable part of the screen, for flying to one from the list. */
 function fitCountry(c: Country, aspect: number): View {
   const w = zoomedWidth(Math.max(Math.sqrt(Math.max(c.area, 60)) * 7, MAP_WIDTH / 11));
@@ -176,7 +201,7 @@ function tween(a: View, b: View, t: number, aspect: number): View {
   return clampView({ x: cx - w / 2, y: cy - w / aspect / 2, w, h: w / aspect }, aspect);
 }
 
-export default function WorldMap({ visits, selected, onPick, focus, popup }: WorldMapProps) {
+export default function WorldMap({ visits, selected, onPick, focus, popup, people }: WorldMapProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [view, setView] = useState<View>(() => fitRegion(EUROPE, 3 / 2));
@@ -279,10 +304,10 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
 
   useEffect(() => {
     if (touched.current || !size.w) return;
-    const fit = fitRegion(EUROPE, size.w / size.h);
+    const fit = people ? fitPeople(people, size.w / size.h) : fitRegion(EUROPE, size.w / size.h);
     viewRef.current = fit;
     setView(fit);
-  }, [size]);
+  }, [size, people]);
 
   // Anything still moving the map: a flick running out, a tween, or a zoom gliding in.
   const motion = useRef<number | null>(null);
@@ -596,6 +621,7 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
   /** A point of the world in panel pixels, as the map is drawn. */
   const toScreen = (x: number, y: number) => ({ x: (x - view.x) / perPx, y: (y - view.y) / perPx });
   const zoomedIn = view.w < MAP_WIDTH / 3.5;
+  const groups = useMemo(() => (people ? groupPins(people, perPx * PERSON_W) : []), [people, perPx]);
 
   /**
    * Where you are today, outlined over the top of every fill so a neighbour can't paint across
@@ -625,6 +651,11 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
     // The buttons along the bottom are the first thing on the map, so nothing is placed under
     // them: reserving the strip is the same collision test everything else goes through.
     const seen = [{ x1: view.x, x2: view.x + view.w, y1: view.y + view.h - TOOLBAR_PX * px, y2: view.y + view.h }];
+    // Nor under a person, whose own name matters more here than the map's.
+    for (const { x, y, rows } of groups) {
+      const half = (px * PERSON_W * rows[0].length) / 2;
+      seen.push({ x1: x - half, x2: x + half, y1: y - px * (PERSON_FOOT + rows.length * PERSON_H), y2: y });
+    }
     const out: { c: Country; x: number; y: number; size: number; visited: boolean }[] = [];
 
     const candidates = COUNTRIES.filter((c) => c.x >= view.x && c.x <= view.x + view.w && c.y >= view.y && c.y <= view.y + view.h)
@@ -673,7 +704,7 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       cities.push({ key: `${c.code}-${c.name}`, name: c.name, x: c.x, y: c.y, capital: c.capital, left });
     }
     return { countries: out, cities };
-  }, [view, size, statuses, zoomedIn]);
+  }, [view, size, statuses, zoomedIn, groups]);
 
   /**
    * Where to put the open country's card. On a wide panel it floats beside the country, above it
@@ -708,7 +739,7 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
       <div
         className="wm-stage"
         role="group"
-        aria-label="Map of the countries on this trip. Drag to move it, pinch or scroll to zoom."
+        aria-label={`${people ? "Map of where your friends are" : "Map of the countries on this trip"}. Drag to move it, pinch or scroll to zoom.`}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -767,6 +798,32 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
               </g>
             );
           })}
+          {/* People last, so they stand in front of every name. Those in one spot share it. */}
+          {groups.map(({ x, y, rows }) => {
+            const q = toScreen(x, y);
+            return (
+              <g key={rows[0][0].id} className="wm-people" data-qx={q.x} data-qy={q.y} transform={`translate(${q.x} ${q.y})`}>
+                {/* A line from each of them to the spot, so nobody beside it looks to be next door. */}
+                {rows.map((row, i) => row.map((p, j) => <line key={p.id} className="wm-person-line" x2={personX(row, j)} y2={personY(i)} />))}
+                <circle className="wm-person-spot" r={3} />
+                {rows.map((row, i) =>
+                  row.map((p, j) => (
+                    <g key={p.id} className={p.me ? "wm-person me" : "wm-person"} transform={`translate(${personX(row, j)} ${personY(i)})`}>
+                      <circle className="wm-face" r={FACE_R} />
+                      {p.photo ? (
+                        <image href={p.photo} x={-FACE_R + 2} y={-FACE_R + 2} width={2 * FACE_R - 4} height={2 * FACE_R - 4} preserveAspectRatio="xMidYMid slice" style={{ clipPath: "circle(50%)" }} />
+                      ) : (
+                        <path className="wm-glyph" d="M0 -8.5 a4.4 4.4 0 1 1 0 8.8 a4.4 4.4 0 1 1 0 -8.8 Z M-8.2 9 a8.2 7.2 0 0 1 16.4 0 Z" />
+                      )}
+                      <text className="wm-person-name" y={-FACE_R - 6}>
+                        {shortName(p.name)}
+                      </text>
+                    </g>
+                  )),
+                )}
+              </g>
+            );
+          })}
         </svg>
       </div>
 
@@ -790,11 +847,11 @@ export default function WorldMap({ visits, selected, onPick, focus, popup }: Wor
         </button>
         <button
           className="btn small"
-          onClick={() => flyTo(fitVisits(visits, aspect))}
-          disabled={!visits.length}
-          title="Fit every country with a trip on it"
+          onClick={() => flyTo(people ? fitPeople(people, aspect) : fitVisits(visits, aspect))}
+          disabled={people ? !people.length : !visits.length}
+          title={people ? "Fit everyone on the map" : "Fit every country with a trip on it"}
         >
-          My trips
+          {people ? "Everyone" : "My trips"}
         </button>
         <button className="btn small" onClick={() => flyTo({ x: 0, y: 0, w: MAP_WIDTH, h: MAP_WIDTH / aspect })} title="The whole world">
           World

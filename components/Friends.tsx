@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { cleanUsername, handle, whereLine, type FriendPerson, type FriendsReply } from "@/lib/friends";
+import { cleanUsername, handle, pinOf, whereLine, type FriendPerson, type FriendsReply, type Pin, type Sharing } from "@/lib/friends";
 import { localToday } from "@/lib/logic";
+import { MapCanvas } from "./MapTab";
 import { DeleteButton, Face } from "./ui";
 
 /**
- * The Friends tab: people you've added by username or email, the country each is in today and how
- * many they've been to. Both sides have to agree first. Nothing here depends on the open trip.
+ * The Friends tab: people you've added by username or email, where each is today, in a list and on a
+ * map, and how many countries they've been to. Both sides have to agree first, and each chooses what
+ * the other sees. Nothing here depends on the open trip.
  */
 
 const KEY = "gst:friends";
@@ -74,6 +76,8 @@ export default function Friends({
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const off = busy || !online;
+  // `me` is missing from a copy saved before there was a map.
+  const people = useMemo(() => [data.me && pinOf(data.me, true), ...data.friends.map((f) => pinOf(f))].filter((p): p is Pin => !!p), [data]);
 
   // Someone may have accepted since the app was opened.
   useEffect(() => {
@@ -117,8 +121,8 @@ export default function Friends({
           </button>
         </form>
         <p className="fine">
-          Once you&apos;re friends, you each see the country the other is in today and how many they&apos;ve been to, along with name, username
-          and photo. Trips and bookings stay private.
+          Once you&apos;re friends, you each see where the other is today and how many countries they&apos;ve been to, as far as they choose to
+          share it, along with name, username and photo. Trips and bookings stay private.
         </p>
 
         {data.incoming.length > 0 && (
@@ -150,9 +154,11 @@ export default function Friends({
               <li key={f.id} className="friend">
                 <button className="friend-row" aria-expanded={open === f.id} onClick={() => setOpen(open === f.id ? null : f.id)}>
                   <Person p={f} where={whereLine(f)} here={f.here.length > 0} />
-                  <span className="friend-count">
-                    <b>{f.been}</b> {f.been === 1 ? "country" : "countries"}
-                  </span>
+                  {f.been !== null && (
+                    <span className="friend-count">
+                      <b>{f.been}</b> {f.been === 1 ? "country" : "countries"}
+                    </span>
+                  )}
                 </button>
                 {open === f.id && (
                   <div className="friend-more">
@@ -186,6 +192,18 @@ export default function Friends({
         )}
       </section>
 
+      <section className="panel">
+        <h2>Where everyone is</h2>
+        <MapCanvas visits={NONE} selected={null} onPick={nothing} people={people} />
+        <p className="fine">
+          {people.length
+            ? "Today, going by trip dates. Someone sharing only their country stands in the middle of it."
+            : "Nobody is on a trip today, or sharing where they are."}
+        </p>
+      </section>
+
+      {data.sharing && <SharingChoices sb={sb} me={me} sharing={data.sharing} seenAs={whereLine(data.me)} off={off} reload={reload} toast={toast} />}
+
       <Username sb={sb} me={me} username={data.username} off={off} reload={reload} toast={toast} />
     </div>
   );
@@ -203,6 +221,73 @@ function Person({ p, where, here }: { p: FriendPerson; where?: string; here?: bo
         {where && <span className={here ? "here" : undefined}>{where}</span>}
       </span>
     </span>
+  );
+}
+
+// Kept out here so the map gets the same ones every time and has nothing to redraw.
+const NONE: never[] = [];
+const nothing = () => {};
+
+const CHOICES: { key: keyof Sharing; column: string; label: string; hint: string }[] = [
+  { key: "country", column: "share_country", label: "The country I'm in", hint: "Off, you're not on their map at all" },
+  { key: "city", column: "share_city", label: "The city I'm in", hint: "When your trip names one" },
+  { key: "count", column: "share_count", label: "How many countries I've been to", hint: "Just the number" },
+];
+
+/** What your friends get to see of you. Each tick saves by itself. */
+function SharingChoices({
+  sb,
+  me,
+  sharing,
+  seenAs,
+  off,
+  reload,
+  toast,
+}: {
+  sb: SupabaseClient;
+  me: string;
+  sharing: Sharing;
+  seenAs: string;
+  off: boolean;
+  reload: () => Promise<void>;
+  toast: (m: string) => void;
+}) {
+  // The box just tapped, shown as it will be while it saves.
+  const [saving, setSaving] = useState<Partial<Sharing> | null>(null);
+  const now = { ...sharing, ...saving };
+  return (
+    <section className="panel">
+      <h2>What friends see</h2>
+      <ul className="share-list">
+        {CHOICES.map(({ key, column, label, hint }) => {
+          const moot = key === "city" && !now.country;
+          return (
+            <li key={key}>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={now[key] && !moot}
+                  disabled={off || !!saving || moot}
+                  onChange={async (e) => {
+                    const on = e.target.checked;
+                    setSaving({ [key]: on });
+                    const { error } = await sb.from("profiles").upsert({ email: me, [column]: on }, { onConflict: "email" });
+                    if (!error) await reload();
+                    setSaving(null);
+                    toast(error ? `Couldn't save: ${error.message}` : on ? "Shared with friends" : "No longer shared");
+                  }}
+                />
+                <span>
+                  <b>{label}</b>
+                  <span>{moot ? "Needs your country shared" : hint}</span>
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="fine">Friends see you as: {seenAs}. Your name, username and photo always show.</p>
+    </section>
   );
 }
 

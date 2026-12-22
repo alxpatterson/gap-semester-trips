@@ -251,6 +251,9 @@ const SHOWN = new Map<string, string>();
 /** Names only the generated city list knows, which count in a Where box and never in a title. */
 const MAJOR_ONLY = new Set<string>();
 
+/** The names in INDEX that mean a whole country, so the rest are towns, islands and regions. */
+const COUNTRY_KEYS = new Set<string>();
+
 const INDEX: Map<string, string> = (() => {
   const index = new Map<string, string>();
   // Countries first and cities after, so that a country's own name always wins a collision.
@@ -263,6 +266,7 @@ const INDEX: Map<string, string> = (() => {
   };
   for (const [code, list] of Object.entries(ALIASES)) for (const name of list.split(",")) add(name, code);
   for (const shape of COUNTRIES) add(shape.name, shape.code);
+  for (const key of index.keys()) COUNTRY_KEYS.add(key);
   for (const [code, list] of Object.entries(CITIES)) for (const name of list.split(",")) add(name, code);
   // The generated list of every country's major cities goes last, so the hand-written names above
   // win wherever the two disagree, and what it adds counts only in a Where box: it was picked by
@@ -286,26 +290,31 @@ const LONGEST = Math.max(...[...INDEX.keys()].map((k) => k.split(" ").length));
  */
 export const knownPlaces = () => INDEX;
 
-/**
- * Every country named in a piece of text, in the order they appear and without repeats.
- * `where` says the text came from a Where box, which lets the riskier names count.
- */
-export function countriesIn(text: string, where = false): string[] {
+/** Every place named in a piece of text, in order: its key in the gazetteer and its country. */
+function placesIn(text: string, where: boolean): { key: string; code: string }[] {
   const words = normalize(text ?? "").split(" ").filter(Boolean);
-  const found: string[] = [];
+  const found: { key: string; code: string }[] = [];
   for (let i = 0; i < words.length; ) {
     let matched = 0;
     // Longest phrase first: "new york" is not York, and "equatorial guinea" is not Guinea.
     for (let n = Math.min(LONGEST, words.length - i); n >= 1 && !matched; n--) {
-      const phrase = words.slice(i, i + n).join(" ");
-      const code = INDEX.get(phrase);
-      if (!code || (!where && (ONLY_IN_WHERE.has(phrase) || MAJOR_ONLY.has(phrase)))) continue;
-      if (!found.includes(code)) found.push(code);
+      const key = words.slice(i, i + n).join(" ");
+      const code = INDEX.get(key);
+      if (!code || (!where && (ONLY_IN_WHERE.has(key) || MAJOR_ONLY.has(key)))) continue;
+      found.push({ key, code });
       matched = n;
     }
     i += matched || 1;
   }
   return found;
+}
+
+/**
+ * Every country named in a piece of text, in the order they appear and without repeats.
+ * `where` says the text came from a Where box, which lets the riskier names count.
+ */
+export function countriesIn(text: string, where = false): string[] {
+  return [...new Set(placesIn(text, where).map((p) => p.code))];
 }
 
 export type CountryHit = { code: string; name: string; /** The city or other name it was found by, if not its own. */ via: string | null };
@@ -343,6 +352,18 @@ export function searchCountries(query: string, limit = 8): CountryHit[] {
 export function countriesOfTrip(trip: Pick<Trip, "place" | "title">): string[] {
   const fromPlace = countriesIn(trip.place ?? "", true);
   return fromPlace.length ? fromPlace : countriesIn(trip.title ?? "");
+}
+
+/** Small words a place name keeps in lower case: Playa del Carmen, Rio de Janeiro. */
+const SMALL = new Set(["de", "del", "di", "da", "do", "of", "the", "la", "el", "al", "d", "am", "en", "si"]);
+const titled = (name: string) => name.replace(/\S+/g, (w, at: number) => (at > 0 && SMALL.has(w) ? w : w[0].toUpperCase() + w.slice(1)));
+
+/** The towns, islands and regions a trip names, read the same way as its countries. */
+export function citiesOfTrip(trip: Pick<Trip, "place" | "title">): { key: string; code: string; name: string }[] {
+  const from = placesIn(trip.place ?? "", true);
+  return (from.length ? from : placesIn(trip.title ?? "", false))
+    .filter((p) => !COUNTRY_KEYS.has(p.key))
+    .map((p) => ({ ...p, name: titled(SHOWN.get(p.key) ?? p.key) }));
 }
 
 /**
