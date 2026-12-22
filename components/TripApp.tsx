@@ -13,7 +13,7 @@ import { syncGoogleCalendar } from "./googleCalendar";
 import Bookings, { type CategoryFilter, type StatusFilter } from "./Bookings";
 import Tasks from "./Tasks";
 import { CalendarPanel, HomeWeek, TripRail } from "./Calendar";
-import { BookingDetail, TripDetail } from "./Details";
+import { BookingDetail, BookingRows, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
 import Friends, { useFriends } from "./Friends";
 import ImportPlan from "./ImportPlan";
@@ -27,11 +27,16 @@ import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
 import { Face, Sheet, useToast } from "./ui";
 
+/** Several bookings opened together, from one cell of the Home plan table. */
+type BookingList = { title: string; ids: string[] };
+
 type View =
   // `mid` draws the sheet as a dialog in the middle of the screen: what the Home plan table opens.
   | { kind: "trip"; id: string; mid?: boolean }
   // `back` is the trip a booking was opened from, so its sheet can offer a way back to it.
-  | { kind: "booking"; id: string; back?: string; mid?: boolean }
+  // `list` is the same for a booking opened from the plan table's list of several.
+  | { kind: "booking"; id: string; back?: string; list?: BookingList; mid?: boolean }
+  | ({ kind: "bookings" } & BookingList)
   | { kind: "trip-form"; trip?: Partial<Trip> }
   | { kind: "booking-form"; booking?: Partial<Booking>; back?: string }
   | { kind: "people" }
@@ -723,7 +728,18 @@ function PlanView({
           />
         </Sheet>
       );
+  } else if (view?.kind === "bookings") {
+    const list: BookingList = { title: view.title, ids: view.ids };
+    sheet = (
+      <Sheet title={list.title} onClose={() => setView(null)} centered>
+        <BookingRows
+          items={list.ids.flatMap((id) => bookings.find((b) => b.id === id) ?? [])}
+          onOpen={(id) => setView({ kind: "booking", id, list, mid: true })}
+        />
+      </Sheet>
+    );
   } else if (view?.kind === "booking") {
+    const { list } = view;
     const booking = bookings.find((b) => b.id === view.id);
     const from = view.back ? allTrips.find((t) => t.id === view.back) : undefined;
     if (booking)
@@ -732,7 +748,13 @@ function PlanView({
           title={booking.title}
           onClose={() => setView(null)}
           centered={view.mid}
-          back={from ? { label: from.title, go: () => setView({ kind: "trip", id: from.id, mid: view.mid }) } : undefined}
+          back={
+            list
+              ? { label: list.title, go: () => setView({ kind: "bookings", ...list }) }
+              : from
+                ? { label: from.title, go: () => setView({ kind: "trip", id: from.id, mid: view.mid }) }
+                : undefined
+          }
         >
           <BookingDetail
             booking={booking}
@@ -1026,6 +1048,7 @@ function PlanView({
           onApply={applySheet}
           onTrip={(id) => setView({ kind: "trip", id, mid: true })}
           onBooking={(id) => setView({ kind: "booking", id, mid: true })}
+          onBookings={(title, ids) => setView({ kind: "bookings", title, ids })}
         />
         <section className="home-grid">
           <div className="side">

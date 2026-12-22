@@ -9,6 +9,8 @@
  * `onApply`. "Discard" drops the lot.
  * Everything written is an ordinary trip or booking, so it shows on the calendar, map and Bookings.
  *
+ * Food & events is one button per cell when there are several ("4 bookings"), opening them as a list.
+ *
  * A toggle in the header switches to Days: the same plan one day per row (`scheduleDays`), read-only,
  * remembered in `gst:sheet-view`. Editing is a Trips thing, so the pencil only shows there.
  */
@@ -30,6 +32,9 @@ export type TripPatch = Partial<Pick<Trip, "title" | "start_date" | "end_date" |
 export type NewTrip = TripPatch & { title: string };
 export type NewBooking = { tripId: string; column: SheetColumn; text: string };
 export type SheetChanges = { patches: { id: string; patch: TripPatch }[]; bookings: NewBooking[]; trips: NewTrip[] };
+
+/** Opens several bookings as one list, under a heading. */
+type OpenBookings = (title: string, ids: string[]) => void;
 
 const COLS = Object.keys(SHEET_COLUMNS) as SheetColumn[];
 const STATUS: Record<Trip["status"], string> = { idea: "Idea", planned: "Planned", booked: "Booked" };
@@ -88,6 +93,7 @@ export function PlanSheet({
   onApply,
   onTrip,
   onBooking,
+  onBookings,
 }: {
   trips: Trip[];
   bookings: Booking[];
@@ -101,6 +107,7 @@ export function PlanSheet({
   onApply: (changes: SheetChanges) => Promise<boolean>;
   onTrip: (id: string) => void;
   onBooking: (id: string) => void;
+  onBookings: OpenBookings;
 }) {
   const [mode, setModeState] = useState<"trips" | "days">("trips");
   useEffect(() => {
@@ -193,7 +200,7 @@ export function PlanSheet({
       </div>
 
       {mode === "days" && !editing ? (
-        <DaysTable trips={trips} bookings={bookings} today={today} range={range} onTrip={onTrip} onBooking={onBooking} />
+        <DaysTable trips={trips} bookings={bookings} today={today} range={range} onTrip={onTrip} onBooking={onBooking} onBookings={onBookings} />
       ) : (
       <div className="psheet-scroll">
         <table className="psheet">
@@ -281,6 +288,7 @@ export function PlanSheet({
                       }}
                       onUnadd={(key) => setAdded((a) => a.filter((b) => b.key !== key))}
                       onBooking={onBooking}
+                      onBookings={(ids) => onBookings(`${t.title}: ${SHEET_COLUMNS[c].label.toLowerCase()}`, ids)}
                     />
                   ))}
                 </tr>
@@ -336,6 +344,20 @@ export function PlanSheet({
   );
 }
 
+/** Several bookings as one button that opens them all as a list. Green only once every one is booked. */
+function BookingGroup({ bookings, onOpen }: { bookings: Booking[]; onOpen: () => void }) {
+  const booked = bookings.every((b) => b.status === "booked");
+  return (
+    <button
+      className={`bk ${booked ? "booked" : ""}`}
+      title={bookings.map((b) => (b.status === "booked" ? b.title : `${b.title} (not booked yet)`)).join("\n")}
+      onClick={onOpen}
+    >
+      {bookings.length} bookings
+    </button>
+  );
+}
+
 function BookingCell({
   column,
   bookings,
@@ -344,6 +366,7 @@ function BookingCell({
   onAdd,
   onUnadd,
   onBooking,
+  onBookings,
 }: {
   column: SheetColumn;
   bookings: Booking[];
@@ -352,6 +375,7 @@ function BookingCell({
   onAdd: (text: string) => void;
   onUnadd: (key: number) => void;
   onBooking: (id: string) => void;
+  onBookings: (ids: string[]) => void;
 }) {
   const [draft, setDraft] = useState("");
   const add = () => {
@@ -365,11 +389,15 @@ function BookingCell({
   return (
     <td className="c-book">
       <div className="cellrow">
-        {sorted.map((b) => (
-          <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
-            {b.title}
-          </button>
-        ))}
+        {column === "food" && sorted.length > 1 ? (
+          <BookingGroup bookings={sorted} onOpen={() => onBookings(sorted.map((b) => b.id))} />
+        ) : (
+          sorted.map((b) => (
+            <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
+              {b.title}
+            </button>
+          ))
+        )}
         {pending.map((b) => (
           <span key={b.key} className="bk new" title={`${b.text} (not saved yet)`}>
             <span className="t">{b.text}</span>
@@ -437,6 +465,7 @@ function DaysTable({
   range,
   onTrip,
   onBooking,
+  onBookings,
 }: {
   trips: Trip[];
   bookings: Booking[];
@@ -444,6 +473,7 @@ function DaysTable({
   range: PlanRange;
   onTrip: (id: string) => void;
   onBooking: (id: string) => void;
+  onBookings: OpenBookings;
 }) {
   // The base is never named here: a blank Trip cell means you're at base, so a day you leave it for
   // a weekend reads just "Rome" rather than "Florence / Rome".
@@ -552,7 +582,18 @@ function DaysTable({
                 )}
                 {cell(d.transport, true)}
                 {cell(d.stay)}
-                {cell([...d.food, ...d.other], true)}
+                {d.food.length + d.other.length > 1 ? (
+                  <td className="c-book">
+                    <div className="cellrow">
+                      <BookingGroup
+                        bookings={[...d.food, ...d.other]}
+                        onOpen={() => onBookings(`${DOWS[wd]} ${fmtMonthDay(d.day)}: ${SHEET_COLUMNS.food.label.toLowerCase()}`, [...d.food, ...d.other].map((b) => b.id))}
+                      />
+                    </div>
+                  </td>
+                ) : (
+                  cell([...d.food, ...d.other], true)
+                )}
               </tr>
             );
           })}

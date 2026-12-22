@@ -840,6 +840,9 @@ span.avatar:hover { opacity: 1; }
   .psheet input, .psheet select, .psheet .add { font-size: 16px; }
   .psheet .w-trip { width: 170px; }
   .psheet th:first-child, .psheet td:first-child { padding-left: 14px; }
+  /* Room for "12 bookings" in the last column. */
+  .psheet { min-width: 830px; }
+  .psheet th:last-child, .psheet td:last-child { padding-right: 10px; }
   .psheet-head { padding: 0 14px 10px; }
   .psheet.days .c-day { padding-left: 14px; }
   .psheet.days .w-day { width: 96px; }
