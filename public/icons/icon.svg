@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="38 42 438 438">
+<style>.i{fill:#2F6B55}@media (prefers-color-scheme:dark){.i{fill:#9FD9BE}}</style>
+<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+<g transform="translate(256 256) scale(1.05) translate(-9 6)">
+<circle r="140" fill="#fff"/><g stroke="#000" transform="rotate(-28)"><g fill="none" stroke-width="13"><ellipse rx="62" ry="140"/><path d="M-140 0H140"/></g></g>
+<g transform="rotate(-28)" fill="none"><path d="M-208 0A208 72 0 0 0 163.9 44.3" stroke="#000" stroke-width="48"/><path d="M-208 0A208 72 0 0 0 163.9 44.3" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+<path transform="translate(163.9 44.3) rotate(-23.9) scale(.88)" d="M84 0C84-10 70-15 54-15H28L-8-72H-34L-14-15H-42L-58-36H-76L-64 0L-76 36H-58L-42 15H-14L-34 72H-8L28 15H54C70 15 84 10 84 0Z" fill="#fff" stroke="#000" stroke-width="30" stroke-linejoin="round" paint-order="stroke"/></g>
+</g>
+</mask>
+<rect class="i" width="512" height="512" mask="url(#m)"/>
+</svg>

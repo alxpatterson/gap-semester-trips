@@ -813,7 +813,7 @@ function PlanView({
       <header className="top">
         <div className="brand">
           <button className="logo" aria-label="Home" title="Home" onClick={() => setTab("home")}>
-            <img src="/icons/icon-192.png" alt="" width={34} height={34} />
+            <img src="/icons/icon.svg" alt="" width={40} height={40} />
             <span className="nm">{plan?.name || "Trip planner"}</span>
           </button>
         </div>
