@@ -2,9 +2,9 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Winter 2027",
-    short_name: "Trips",
-    description: "Trips, bookings, budget and Schengen days for the 2027 gap semester.",
+    name: "Travel Simply",
+    short_name: "Travel Simply",
+    description: "Plan trips together: a calendar, bookings, a budget and a map.",
     start_url: "/",
     scope: "/",
     display: "standalone",

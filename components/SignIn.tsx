@@ -44,7 +44,7 @@ export function SignIn({ sb }: { sb: SupabaseClient }) {
   return (
     <main className="center">
       <div className="card">
-        <h1>{mode === "signup" ? "Make an account" : "Trip planner"}</h1>
+        <h1>{mode === "signup" ? "Make an account" : "Travel Simply"}</h1>
         {mode === "check" && (
           <>
             <p>

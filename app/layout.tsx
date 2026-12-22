@@ -3,10 +3,10 @@ import "./globals.css";
 import RegisterServiceWorker from "@/components/RegisterServiceWorker";
 
 export const metadata: Metadata = {
-  title: "Winter 2027",
-  description: "Trips, bookings, budget and Schengen days for the 2027 gap semester.",
-  applicationName: "Trips",
-  appleWebApp: { capable: true, title: "Trips", statusBarStyle: "default" },
+  title: "Travel Simply",
+  description: "Plan trips together: a calendar, bookings, a budget and a map.",
+  applicationName: "Travel Simply",
+  appleWebApp: { capable: true, title: "Travel Simply", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
