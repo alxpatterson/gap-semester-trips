@@ -13,10 +13,12 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { timingSafeEqual } from "node:crypto";
 import { MAX_PROCESSED_IDS, normalizeBooking, normalizeTrip, processedIds, rowsOf, sharedTripFor, SYNC_SOURCE, SyncError, updatableFields, type SharedTrip } from "@/lib/sync";
+import { pushCalendar } from "@/lib/gcal-push";
 import type { TripKind } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
@@ -229,7 +231,11 @@ export async function POST(req: Request) {
     );
     if (statusError) return json({ error: `Couldn't record the run: ${statusError.message}` }, 500);
 
-    return json({ added, sharedAdded, updated, skipped, tripsAdded, unfiled, review: bookings.filter((b) => b.status === "review").length, remembered: seen.length, limit: MAX_PROCESSED_IDS });
+    // Google Calendar too, when one is set up. Its trouble is reported, never the sync's failure:
+    // the bookings are saved by now. Running it daily also catches anything a save missed.
+    const calendar = await pushCalendar(sb).catch((e) => ({ error: e instanceof Error ? e.message : "Google Calendar failed" }));
+
+    return json({ ...(calendar ? { calendar } : {}), added, sharedAdded, updated, skipped, tripsAdded, unfiled, review: bookings.filter((b) => b.status === "review").length, remembered: seen.length, limit: MAX_PROCESSED_IDS });
   } catch (e) {
     return json({ error: e instanceof SyncError ? e.message : "Unexpected error" }, 400);
   }

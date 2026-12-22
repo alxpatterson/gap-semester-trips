@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Plan } from "@/lib/types";
+import { googleCalendarStatus, syncGoogleCalendar } from "./googleCalendar";
 
 /**
  * The subscribable calendar link. The URL is the only credential a calendar app has, so it is
@@ -25,6 +26,34 @@ export default function CalendarFeed({
   const [token, setToken] = useState(plan.calendar_token ?? "");
   const [armed, setArmed] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Whether this trip is also written straight into a Google calendar, and how that last went.
+  const [google, setGoogle] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleNote, setGoogleNote] = useState("");
+
+  useEffect(() => {
+    let live = true;
+    setGoogle(false);
+    setGoogleNote("");
+    googleCalendarStatus(sb, plan.id)
+      .then((r) => {
+        if (!live) return;
+        setGoogle(r.on);
+        setGoogleNote(r.error ?? "");
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [sb, plan.id]);
+
+  const updateGoogle = async () => {
+    setGoogleBusy(true);
+    const r = await syncGoogleCalendar(sb, plan.id).catch((): Awaited<ReturnType<typeof syncGoogleCalendar>> => ({ on: true, error: "Couldn't reach the server." }));
+    setGoogleBusy(false);
+    const n = r.result ? r.result.added + r.result.changed + r.result.removed : 0;
+    setGoogleNote(r.error ?? (r.result ? `Up to date: ${r.result.total} events${n ? `, ${n} just updated` : ""}.` : ""));
+  };
 
   useEffect(() => setOrigin(window.location.origin), []);
   useEffect(() => setToken(plan.calendar_token ?? ""), [plan.calendar_token]);
@@ -51,6 +80,25 @@ export default function CalendarFeed({
 
   return (
     <>
+      {google && (
+        <>
+          <div className="section-t">Google Calendar</div>
+          <p className="empty" style={{ padding: 0 }}>
+            Trips and bookings are written to your Google calendar as soon as they change. Edit them here, not there: changes made in
+            Google don&rsquo;t come back.
+          </p>
+          <div className="row-actions">
+            <button className="btn small" disabled={googleBusy} onClick={updateGoogle}>
+              {googleBusy ? "Updating…" : "Update now"}
+            </button>
+          </div>
+          {googleNote && (
+            <p className="empty" role="status" style={{ padding: 0 }}>
+              {googleNote}
+            </p>
+          )}
+        </>
+      )}
       <div className="section-t">Calendar feed</div>
       <p className="empty" style={{ padding: 0 }}>
         Subscribe to this link in Google Calendar, Apple Calendar or Outlook and every trip and booking appears there. Anyone holding

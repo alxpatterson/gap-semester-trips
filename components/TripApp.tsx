@@ -9,6 +9,7 @@ import type { Booking, BookingPerson, Category, CountryMark, Expense, MarkKind, 
 import { nameOf } from "@/lib/split";
 import BudgetPanel, { BudgetChip } from "./BudgetPanel";
 import CalendarFeed from "./CalendarFeed";
+import { syncGoogleCalendar } from "./googleCalendar";
 import Bookings, { type CategoryFilter, type StatusFilter } from "./Bookings";
 import Tasks from "./Tasks";
 import { CalendarPanel, HomeWeek, TripRail } from "./Calendar";
@@ -378,12 +379,20 @@ function PlanView({
     return true;
   };
 
+  /**
+   * Bring Google Calendar up to date after a trip or booking changes (lib/gcal-push.ts). Not
+   * waited for: the save is already done, and anything missed is caught by the next one. Problems
+   * show under Trip settings, where the calendar is.
+   */
+  const pushCalendar = () => void syncGoogleCalendar(sb, planId).catch(() => {});
+
   const saveTrip = async (data: TripInput, id?: string) => {
     const done = await run(
       () => (id ? sb.from("trips").update(data).eq("plan_id", planId).eq("id", id) : sb.from("trips").insert({ ...data, plan_id: planId, id: crypto.randomUUID() })),
       id ? "Trip saved" : "Trip added",
     );
     if (!done) return;
+    pushCalendar();
     if (data.start_date) setAnchor(data.start_date);
     setView(id ? { kind: "trip", id } : null);
   };
@@ -448,6 +457,7 @@ function PlanView({
       );
     }
     setSaving(false);
+    pushCalendar();
     await load();
     if (failed.length) {
       toast(online ? `Couldn't save ${failed.length === 1 ? failed[0] : `${failed.length} changes (first: ${failed[0]})`}` : "You're offline, so changes can't be saved");
@@ -462,6 +472,7 @@ function PlanView({
       () => (id ? sb.from("bookings").update(data).eq("plan_id", planId).eq("id", id) : sb.from("bookings").insert({ ...data, plan_id: planId, id: crypto.randomUUID() })),
       id ? "Booking saved" : "Booking added",
     );
+    if (done) pushCalendar();
     if (done) setView(id ? { kind: "booking", id, back } : back ? { kind: "trip", id: back } : null);
   };
 
@@ -503,7 +514,9 @@ function PlanView({
     run(() => sb.from("profiles").upsert({ email: me, countries_goal: n }, { onConflict: "email" }), n ? `Aiming for ${n}` : "Goal cleared");
 
   const remove = async (table: "trips" | "bookings", id: string) => {
-    if (await run(() => sb.from(table).delete().eq("plan_id", planId).eq("id", id), "Deleted")) setView(null);
+    if (!(await run(() => sb.from(table).delete().eq("plan_id", planId).eq("id", id), "Deleted"))) return;
+    pushCalendar();
+    setView(null);
   };
 
   // ---------- Doing it with friends (0010) ----------
@@ -542,6 +555,7 @@ function PlanView({
     setSaving(false);
     if (error) return toast(`Couldn't share: ${error.message}`);
     toast(`${trip.title} is shared`);
+    pushCalendar();
     setView(null);
     onPlansChanged(data as string);
   };

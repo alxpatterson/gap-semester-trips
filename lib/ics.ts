@@ -57,12 +57,6 @@ export const icsStamp = (iso: string) => `${iso.slice(0, 19).replace(/[-:]/g, ""
 export const icsLocal = (date: string, h: number, m: number) =>
   `${icsDate(date)}T${String(h).padStart(2, "0")}${String(m).padStart(2, "0")}00`;
 
-
-const plus = (date: string, h: number, m: number, hours: number) => {
-  const end = h + hours;
-  return end < 24 ? icsLocal(date, end, m) : icsLocal(addDays(date, 1), end - 24, m);
-};
-
 /** Stable and unique: the row id already is, within its plan. */
 export const uid = (kind: "trip" | "booking", id: string, planId: string) => `${kind}-${id}.${planId}@trip-planner`;
 
@@ -95,49 +89,61 @@ export function tripEvent(trip: Trip, planId: string, stamp: string): string[] {
   ]);
 }
 
+/** A wall-clock moment, with no zone: 2027-01-05 at 9:40. */
+export type Wall = { date: string; h: number; m: number };
+
+/**
+ * When a booking happens: whole days (the end exclusive, as calendars count them) or a start and
+ * end by the clock. The feed and the Google Calendar sync (lib/gcal.ts) both read it here.
+ */
+export type BookingSpan =
+  | { allDay: true; start: string; end: string }
+  | { allDay: false; start: Wall; end: Wall; /** No arrival time was given, so the length is a guess. */ guessed: boolean };
+
+const later = (date: string, h: number, m: number, hours: number): Wall => {
+  const end = h + hours;
+  return end < 24 ? { date, h: end, m } : { date: addDays(date, 1), h: end - 24, m };
+};
+
+export function bookingSpan(b: Pick<Booking, "type" | "date" | "end_date" | "time" | "arrive_time">): BookingSpan | null {
+  if (!b.date) return null;
+  const at = parseTime(b.time);
+  // A stay covers the nights between check-in and check-out, and the end is exclusive — so the
+  // check-out date is the end, not the day after it.
+  if (b.type === "stay" && b.end_date && b.end_date > b.date) return { allDay: true, start: b.date, end: b.end_date };
+  if (at) {
+    const start = { date: b.date, ...at };
+    const arrives = parseTime(b.arrive_time);
+    if (!arrives) return { allDay: false, start, end: later(b.date, at.h, at.m, HOURS[b.type]), guessed: true };
+    // end_date holds the arrival day when one was given. Without it, an arrival no later than the
+    // departure can only mean the overnight case, so it lands the next morning.
+    const sameDay = arrives.h * 60 + arrives.m > at.h * 60 + at.m;
+    const lands = b.end_date && b.end_date > b.date ? b.end_date : sameDay ? b.date : addDays(b.date, 1);
+    return { allDay: false, start, end: { date: lands, ...arrives }, guessed: false };
+  }
+  const last = b.end_date && b.end_date > b.date ? b.end_date : b.date;
+  return { allDay: true, start: b.date, end: addDays(last, 1) };
+}
+
+export const bookingTitle = (b: Pick<Booking, "status" | "title">) => `${PREFIX[b.status]}${b.title}`;
+
+export const bookingDetails = (b: Booking, trip: Trip | undefined) =>
+  [b.provider && `Booked with ${b.provider}`, b.confirmation && `Confirmation ${b.confirmation}`, trip && `Trip: ${trip.title}`, b.notes].filter(Boolean) as string[];
+
 export function bookingEvent(booking: Booking, trip: Trip | undefined, planId: string, stamp: string): string[] {
   const b = booking;
-  if (!b.date) return [];
-  const at = parseTime(b.time);
-
-  let start: Line;
-  let end: Line;
-  if (b.type === "stay" && b.end_date && b.end_date > b.date) {
-    // A stay covers the nights between check-in and check-out, and DTEND is exclusive — so the
-    // check-out date is the end, not the day after it.
-    start = ["DTSTART;VALUE=DATE", icsDate(b.date)];
-    end = ["DTEND;VALUE=DATE", icsDate(b.end_date)];
-  } else if (at) {
-    const arrives = parseTime(b.arrive_time);
-    start = ["DTSTART", icsLocal(b.date, at.h, at.m)];
-    if (arrives) {
-      // end_date holds the arrival day when one was given. Without it, an arrival no later than the
-      // departure can only mean the overnight case, so it lands the next morning.
-      const sameDay = arrives.h * 60 + arrives.m > at.h * 60 + at.m;
-      const lands = b.end_date && b.end_date > b.date ? b.end_date : sameDay ? b.date : addDays(b.date, 1);
-      end = ["DTEND", icsLocal(lands, arrives.h, arrives.m)];
-    } else {
-      end = ["DTEND", plus(b.date, at.h, at.m, HOURS[b.type])];
-    }
-  } else {
-    const last = b.end_date && b.end_date > b.date ? b.end_date : b.date;
-    start = ["DTSTART;VALUE=DATE", icsDate(b.date)];
-    end = ["DTEND;VALUE=DATE", icsDate(addDays(last, 1))];
-  }
-
-  const details = [
-    b.provider && `Booked with ${b.provider}`,
-    b.confirmation && `Confirmation ${b.confirmation}`,
-    trip && `Trip: ${trip.title}`,
-    b.notes,
-  ].filter(Boolean) as string[];
+  const span = bookingSpan(b);
+  if (!span) return [];
+  const start: Line = span.allDay ? ["DTSTART;VALUE=DATE", icsDate(span.start)] : ["DTSTART", icsLocal(span.start.date, span.start.h, span.start.m)];
+  const end: Line = span.allDay ? ["DTEND;VALUE=DATE", icsDate(span.end)] : ["DTEND", icsLocal(span.end.date, span.end.h, span.end.m)];
+  const details = bookingDetails(b, trip);
 
   return vevent([
     ["UID", uid("booking", b.id, planId)],
     ["DTSTAMP", stamp],
     start,
     end,
-    ["SUMMARY", escapeText(`${PREFIX[b.status]}${b.title}`)],
+    ["SUMMARY", escapeText(bookingTitle(b))],
     ["LOCATION", escapeText(trip?.place ?? "")],
     ["DESCRIPTION", escapeText(details.join("\n"))],
     ["URL", /^https?:\/\//i.test(b.link) ? b.link : ""],
