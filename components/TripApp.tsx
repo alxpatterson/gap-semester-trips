@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
 import { canEditPlan, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView } from "@/lib/logic";
@@ -17,6 +17,7 @@ import { BookingDetail, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
 import InstallHint from "./InstallHint";
 import MapTab from "./MapTab";
+import { squarePhoto } from "./photo";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
 import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
@@ -42,6 +43,7 @@ type Social = {
   on: boolean; // false until the 0010 tables exist, which hides every control that would write to them
   members: Member[];
   profiles: Profile[];
+  photos?: boolean; // false until profiles.photo exists (0015), which hides the photo buttons
   expenses: Expense[];
   people: BookingPerson[];
   notes: TripNote[];
@@ -558,6 +560,9 @@ function PlanView({
   const saveProfile = async (p: { display_name: string; pay_handle: string }) =>
     run(() => sb.from("profiles").upsert({ email: me, ...p }, { onConflict: "email" }), "Saved");
 
+  const savePhoto = (photo: string | null) =>
+    run(() => sb.from("profiles").upsert({ email: me, photo }, { onConflict: "email" }), photo ? "Photo saved" : "Photo removed");
+
   const pickCategory = (c: Category) => {
     setCategory(c);
     setTab("book");
@@ -740,7 +745,7 @@ function PlanView({
   } else if (view?.kind === "people") {
     sheet = (
       <Sheet title="Profile" onClose={() => setView(null)}>
-        <Account sb={sb} email={email} profile={social.profiles.find((p) => p.email === me)} social={social.on} onSaveProfile={saveProfile} />
+        <Account sb={sb} email={email} profile={social.profiles.find((p) => p.email === me)} social={social.on} onSaveProfile={saveProfile} onSavePhoto={social.photos && online ? savePhoto : undefined} toast={toast} />
         {syncLine}
         <div className="section-t">Trip to show</div>
         <p className="empty" style={{ padding: 0 }}>Pick the trip you want to see. The app opens to it next time too.</p>
@@ -769,7 +774,7 @@ function PlanView({
         <div className="section-t">Trip settings{plan ? ` · ${plan.name}` : ""}</div>
         <PlanSettings sb={sb} plan={plan} canEdit={canEdit} onSaved={load} toast={toast} />
         {plan && <CalendarFeed sb={sb} plan={plan} canEdit={canEdit} onRotated={load} toast={toast} />}
-        <People sb={sb} planId={planId} email={email} role={role} toast={toast} />
+        <People sb={sb} planId={planId} email={email} role={role} profiles={social.profiles} toast={toast} />
       </Sheet>
     );
   } else if (view?.kind === "expense") {
@@ -838,7 +843,7 @@ function PlanView({
             </button>
           )}
           <button className="avatar" aria-label="Your profile and trip settings" title="Profile" onClick={() => setView({ kind: "people" })}>
-            {initialsOf(social.profiles.find((x) => x.email === me)?.display_name, me)}
+            <Face profile={social.profiles.find((x) => x.email === me)} email={me} />
           </button>
         </div>
       </header>
@@ -1117,6 +1122,51 @@ function initialsOf(name: string | null | undefined, email: string): string {
   return letters.toUpperCase();
 }
 
+/** What goes inside an `.avatar`: their photo, or their initials until there is one. */
+function Face({ profile, email }: { profile: Profile | undefined; email: string }) {
+  return profile?.photo ? <img src={profile.photo} alt="" /> : <>{initialsOf(profile?.display_name, email)}</>;
+}
+
+/** Add, change or remove your own photo. */
+function PhotoButtons({ has, onSave, toast }: { has: boolean; onSave: (photo: string | null) => Promise<boolean>; toast: (m: string) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      await onSave(await squarePhoto(file));
+    } catch {
+      toast("Couldn't read that picture. Try a JPEG or PNG.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="row-actions">
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        aria-label="Profile photo"
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = ""; // so picking the same picture again still counts as a change
+        }}
+      />
+      <button className="btn small" disabled={busy} onClick={() => input.current?.click()}>
+        {busy ? "Saving…" : has ? "Change photo" : "Add photo"}
+      </button>
+      {has && (
+        <button className="btn small" disabled={busy} onClick={() => onSave(null)}>
+          Remove photo
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** The top of the profile sheet: who you are, then the account actions. */
 function Account({
   sb,
@@ -1124,23 +1174,29 @@ function Account({
   profile,
   social,
   onSaveProfile,
+  onSavePhoto,
+  toast,
 }: {
   sb: SupabaseClient;
   email: string;
   profile: Profile | undefined;
   social: boolean;
   onSaveProfile: (p: { display_name: string; pay_handle: string }) => Promise<boolean>;
+  /** Absent when a photo can't be saved: offline, or before 0015 has run. */
+  onSavePhoto?: (photo: string | null) => Promise<boolean>;
+  toast: (m: string) => void;
 }) {
   const me = email.toLowerCase();
   return (
     <>
       <div className="account">
-        <span className="avatar big" aria-hidden="true">{initialsOf(profile?.display_name, me)}</span>
+        <span className="avatar big" aria-hidden="true"><Face profile={profile} email={me} /></span>
         <div className="who">
           <b>{profile?.display_name || me.split("@")[0]}</b>
           <span>{email}</span>
         </div>
       </div>
+      {onSavePhoto && <PhotoButtons has={!!profile?.photo} onSave={onSavePhoto} toast={toast} />}
       {social && <ProfileForm profile={profile} me={me} onSave={onSaveProfile} />}
       <div className="row-actions">
         <button className="btn small" onClick={() => sb.auth.signOut()}>
@@ -1156,12 +1212,14 @@ function People({
   planId,
   email,
   role,
+  profiles,
   toast,
 }: {
   sb: SupabaseClient;
   planId: string;
   email: string;
   role: MemberRole | null;
+  profiles: Profile[];
   toast: (m: string) => void;
 }) {
   const [members, setMembers] = useState<{ email: string; role: string }[] | null>(null);
@@ -1200,9 +1258,14 @@ function People({
           const self = m.email.toLowerCase() === email.toLowerCase();
           return (
             <li key={m.email}>
-              <span>
-                {m.email}
-                {self && " (you)"}
+              <span className="person">
+                <span className="avatar small" aria-hidden="true">
+                  <Face profile={profiles.find((p) => p.email === m.email.toLowerCase())} email={m.email} />
+                </span>
+                <span>
+                  {m.email}
+                  {self && " (you)"}
+                </span>
               </span>
               {isOwner && m.role !== "owner" ? (
                 <select
@@ -1275,15 +1338,18 @@ async function loadEverywhere(sb: SupabaseClient, planIds: string[]): Promise<Ev
  * expenses can't be read, the whole social layer stays off and the app behaves exactly as before.
  */
 async function loadSocial(sb: SupabaseClient, planId: string, groupIds: string[]): Promise<Social> {
-  const [members, profiles, expenses, people, notes, shared] = await Promise.all([
+  const [members, profiles, expenses, people, notes, shared, photo] = await Promise.all([
     sb.from("plan_members").select("email,role").eq("plan_id", planId).order("added_at"),
     sb.from("profiles").select("*"),
     sb.from("expenses").select("*").eq("plan_id", planId),
     sb.from("booking_people").select("*").eq("plan_id", planId),
     sb.from("trip_notes").select("*").eq("plan_id", planId),
     groupIds.length ? sb.from("trips").select("*").in("plan_id", groupIds) : Promise.resolve({ data: [], error: null }),
+    // Asks only whether the column is there: with no profile saved yet, select("*") can't say.
+    sb.from("profiles").select("photo").limit(0),
   ]);
   return {
+    photos: !photo.error,
     on: !expenses.error,
     members: ((members.data ?? []) as Member[]).map((m) => ({ ...m, email: m.email.toLowerCase() })),
     profiles: (profiles.data ?? []) as Profile[],
