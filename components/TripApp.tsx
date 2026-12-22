@@ -15,6 +15,7 @@ import Tasks from "./Tasks";
 import { CalendarPanel, HomeWeek, TripRail } from "./Calendar";
 import { BookingDetail, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
+import Friends, { useFriends } from "./Friends";
 import ImportPlan from "./ImportPlan";
 import InstallHint from "./InstallHint";
 import { widenedRange, type Imported } from "@/lib/import";
@@ -23,7 +24,7 @@ import { squarePhoto } from "./photo";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
 import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
-import { Sheet, useToast } from "./ui";
+import { Face, Sheet, useToast } from "./ui";
 
 type View =
   // `mid` draws the sheet as a dialog in the middle of the screen: what the Home plan table opens.
@@ -220,7 +221,7 @@ function PlanView({
   const [online, setOnline] = useState(true);
 
   const today = localToday();
-  const [tab, setTab] = useState<"home" | "cal" | "map" | "book">("home");
+  const [tab, setTab] = useState<"home" | "cal" | "map" | "book" | "friends">("home");
   const [calView, setCalView] = useState<CalView>("month");
   const [anchor, setAnchor] = useState<string | null>(null);
   const [category, setCategory] = useState<CategoryFilter>("all");
@@ -228,6 +229,7 @@ function PlanView({
   const [view, setView] = useState<View>(null);
   const [saving, setSaving] = useState(false);
   const { toast, node: toastNode } = useToast();
+  const { data: friends, load: loadFriends } = useFriends(sb, email.toLowerCase());
 
   // Group plans to pull trips from — only onto a personal plan, never from a group plan into another.
   const groupIds = useMemo(
@@ -895,6 +897,16 @@ function PlanView({
           <button role="tab" aria-selected={tab === "book"} onClick={() => setTab("book")}>
             Bookings
           </button>
+          {friends && (
+            <button role="tab" aria-selected={tab === "friends"} onClick={() => setTab("friends")}>
+              Friends
+              {friends.incoming.length > 0 && (
+                <span className="count" aria-label={`, ${friends.incoming.length} waiting`}>
+                  {friends.incoming.length}
+                </span>
+              )}
+            </button>
+          )}
         </div>
         <div className="actions">
           {canEdit && (
@@ -915,7 +927,9 @@ function PlanView({
         </div>
       )}
 
-      {tab === "map" ? (
+      {tab === "friends" && friends ? (
+        <Friends sb={sb} me={me} data={friends} online={online} reload={loadFriends} toast={toast} />
+      ) : tab === "map" ? (
         <MapTab
           visits={map.visits}
           unplaced={map.unplaced}
@@ -1178,21 +1192,6 @@ function PlanSettings({
       </div>
     </form>
   );
-}
-
-/** Up to two letters for the avatar: from the display name if there is one, else the email. */
-function initialsOf(name: string | null | undefined, email: string): string {
-  let raw = name?.trim() || email.split("@")[0].replace(/[._\d-]+/g, " ");
-  // "Patterson, Alex" is written last-first: flip it so the initials still read first then last.
-  if (raw.includes(",")) raw = raw.split(",").map((x) => x.trim()).filter(Boolean).reverse().join(" ");
-  const words = raw.split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "?").slice(0, 2);
-  return letters.toUpperCase();
-}
-
-/** What goes inside an `.avatar`: their photo, or their initials until there is one. */
-function Face({ profile, email }: { profile: Profile | undefined; email: string }) {
-  return profile?.photo ? <img src={profile.photo} alt="" /> : <>{initialsOf(profile?.display_name, email)}</>;
 }
 
 /** Add, change or remove your own photo. */

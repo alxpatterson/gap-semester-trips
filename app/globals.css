@@ -844,3 +844,27 @@ span.avatar:hover { opacity: 1; }
   .psheet.days .c-day { padding-left: 14px; }
   .psheet.days .w-day { width: 96px; }
 }
+
+/* Friends tab: who, where they are today, and how many countries they've been to. */
+.tabs .count { display: inline-grid; place-items: center; min-width: 17px; height: 17px; margin-left: 5px; padding: 0 4px; border-radius: var(--r-sm); background: var(--warn); color: var(--tint-ink); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.friends { display: flex; flex-direction: column; gap: 16px; max-width: 720px; margin: 0 auto; }
+.friends .panel { display: flex; flex-direction: column; gap: 12px; }
+.friends h2 { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -.02em; margin: 0; }
+.friends h3 { font-size: 13.5px; font-weight: 700; margin: 8px 0 0; }
+.friends .empty { padding: 6px 0; margin: 0; }
+.friend-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.friend-add input { flex: 1 1 180px; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--ink); padding: 8px 10px; font-size: 16px; }
+.friend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.friend { background: var(--soft); border-radius: var(--r-md); }
+.friend-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; border: 0; background: transparent; text-align: left; border-radius: var(--r-md); }
+.friend > .friend-row { padding: 10px 12px; }
+button.friend-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.friend-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.friend-text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.friend-text b { font-size: 15px; }
+.friend-text .here { color: var(--link); font-weight: 600; }
+.friend-label { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.friend-count { flex: none; text-align: right; font-size: 12.5px; }
+.friend-count b { display: block; font-family: var(--display); font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.friend-more { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px 10px 60px; font-size: 13px; overflow-wrap: anywhere; }
+.friend-more .btn { flex: none; }

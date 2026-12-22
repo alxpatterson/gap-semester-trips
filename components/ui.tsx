@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { categoryOf } from "@/lib/logic";
 import { bookingIcs, icsFileName } from "@/lib/ics";
-import type { Booking, BookingType, Trip } from "@/lib/types";
+import type { Booking, BookingType, Profile, Trip } from "@/lib/types";
 
 /** `back`, when given, puts an arrow before the title that returns to where this sheet was opened from. */
 export function Sheet({
@@ -67,7 +67,7 @@ export function useToast() {
 }
 
 /** Two-tap delete so nothing is removed by a stray tap. */
-export function DeleteButton({ onConfirm, disabled }: { onConfirm: () => void; disabled?: boolean }) {
+export function DeleteButton({ onConfirm, disabled, label = "Delete" }: { onConfirm: () => void; disabled?: boolean; label?: string }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
     if (!armed) return;
@@ -80,7 +80,7 @@ export function DeleteButton({ onConfirm, disabled }: { onConfirm: () => void; d
       disabled={disabled}
       onClick={() => (armed ? onConfirm() : setArmed(true))}
     >
-      {armed ? "Tap again to delete" : "Delete"}
+      {armed ? `Tap again to ${label.toLowerCase()}` : label}
     </button>
   );
 }
@@ -176,4 +176,19 @@ export function TypeTile({ type }: { type: BookingType }) {
       </svg>
     </span>
   );
+}
+
+/** Up to two letters for the avatar: from the display name if there is one, else the email. */
+function initialsOf(name: string | null | undefined, email: string): string {
+  let raw = name?.trim() || email.split("@")[0].replace(/[._\d-]+/g, " ");
+  // "Patterson, Alex" is written last-first: flip it so the initials still read first then last.
+  if (raw.includes(",")) raw = raw.split(",").map((x) => x.trim()).filter(Boolean).reverse().join(" ");
+  const words = raw.split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : (words[0] ?? "?").slice(0, 2);
+  return letters.toUpperCase();
+}
+
+/** What goes inside an `.avatar`: their photo, or their initials until there is one. */
+export function Face({ profile, email }: { profile: Pick<Profile, "display_name" | "photo"> | undefined; email: string }) {
+  return profile?.photo ? <img src={profile.photo} alt="" /> : <>{initialsOf(profile?.display_name, email)}</>;
 }

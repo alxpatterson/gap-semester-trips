@@ -17,13 +17,18 @@ export default function Privacy() {
         <h2>What you add</h2>
         <p>
           The app keeps what you and the people on your trips enter: trips, bookings, costs, notes, to-dos, countries, and the name, payment
-          details and photo you choose to put on your profile.
+          details, username and photo you choose to put on your profile, and who you are friends with.
         </p>
         <h2>Who can see it</h2>
         <p>
           People on the same trip can see that trip and each other&apos;s names, emails, payment details and profile photos. Anyone given a trip&apos;s calendar link can
           read that trip. A shared trip may also be copied to the Google Calendar of the person who shared it. The person who runs the app can
           reach the stored data to keep it working.
+        </p>
+        <p>
+          If you accept someone as a friend, or they accept you, you can each see the country the other is in today, how many countries they
+          have been to, and their name, username, email and photo, but not their trips. If you ask to be someone&apos;s friend, they see your
+          name, username, email and photo. Either of you can end it at any time.
         </p>
         <h2>Where it is kept</h2>
         <p>

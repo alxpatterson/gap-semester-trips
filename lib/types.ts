@@ -89,6 +89,7 @@ export interface Profile {
   display_name: string;
   pay_handle: string; // a Venmo/PayPal/Revolut handle or link
   countries_goal?: number | null; // how many countries they're aiming for (0013)
+  username?: string | null; // what friends can add them by, lower case (0016)
   photo?: string | null; // a small square JPEG as a data: URL (0015)
 }
 
