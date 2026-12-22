@@ -30,8 +30,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put("/", copy));
+          // Only the app itself is the offline copy; another page (/privacy) must not take its place.
+          if (url.pathname === "/") {
+            const copy = res.clone();
+            caches.open(SHELL).then((c) => c.put("/", copy));
+          }
           return res;
         })
         .catch(() => caches.match("/").then((r) => r || Response.error())),

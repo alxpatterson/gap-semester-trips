@@ -34,6 +34,7 @@ export function SignIn({ sb }: { sb: SupabaseClient }) {
     <main className="center">
       <div className="card">
         <h1>Travel Simply</h1>
+        <p>Plan trips together: a calendar, bookings, a budget and a map.</p>
         <p>If someone shared a trip with you, use the Google account they invited.</p>
         {error && (
           <p role="alert" style={{ color: "var(--alert)" }}>
@@ -44,6 +45,9 @@ export function SignIn({ sb }: { sb: SupabaseClient }) {
           <img src="/google.svg" alt="" width={18} height={18} />
           Continue with Google
         </button>
+        <a className="fine" href="/privacy">
+          Privacy
+        </a>
       </div>
     </main>
   );

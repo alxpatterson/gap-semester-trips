@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Privacy · Travel Simply" };
+
+/** Google asks for a public privacy page before an app may use its sign-in. Keep it true when what the app stores changes. */
+export default function Privacy() {
+  return (
+    <main className="center">
+      <article className="card legal">
+        <h1>Privacy</h1>
+        <p>Travel Simply is a small trip planner, run by one person for friends. This is what it keeps, and who can see it.</p>
+        <h2>From Google</h2>
+        <p>
+          When you sign in with Google, the app receives your name, email address and profile picture. It uses them only to sign you in and to
+          know which trips you are on. It doesn&apos;t ask for access to your Gmail, contacts or Google Calendar.
+        </p>
+        <h2>What you add</h2>
+        <p>
+          The app keeps what you and the people on your trips enter: trips, bookings, costs, notes, to-dos, countries, and the name and payment
+          details you choose to put on your profile.
+        </p>
+        <h2>Who can see it</h2>
+        <p>
+          People on the same trip can see that trip and each other&apos;s names, emails and payment details. Anyone given a trip&apos;s calendar link can
+          read that trip. A shared trip may also be copied to the Google Calendar of the person who shared it. The person who runs the app can
+          reach the stored data to keep it working.
+        </p>
+        <h2>Where it is kept</h2>
+        <p>
+          The data is stored with Supabase and the site runs on Vercel. Your device keeps a copy so the app works offline. Fonts load from
+          Google. There are no ads or tracking, and your data is never sold.
+        </p>
+        <h2>Deleting it</h2>
+        <p>You can delete trips and bookings in the app if you can edit them. To have your account and its data removed, ask the person who invited you.</p>
+        <a href="/">Back to Travel Simply</a>
+      </article>
+    </main>
+  );
+}
