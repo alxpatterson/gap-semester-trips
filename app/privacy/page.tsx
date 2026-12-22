@@ -16,12 +16,12 @@ export default function Privacy() {
         </p>
         <h2>What you add</h2>
         <p>
-          The app keeps what you and the people on your trips enter: trips, bookings, costs, notes, to-dos, countries, and the name and payment
-          details you choose to put on your profile.
+          The app keeps what you and the people on your trips enter: trips, bookings, costs, notes, to-dos, countries, and the name, payment
+          details and photo you choose to put on your profile.
         </p>
         <h2>Who can see it</h2>
         <p>
-          People on the same trip can see that trip and each other&apos;s names, emails and payment details. Anyone given a trip&apos;s calendar link can
+          People on the same trip can see that trip and each other&apos;s names, emails, payment details and profile photos. Anyone given a trip&apos;s calendar link can
           read that trip. A shared trip may also be copied to the Google Calendar of the person who shared it. The person who runs the app can
           reach the stored data to keep it working.
         </p>

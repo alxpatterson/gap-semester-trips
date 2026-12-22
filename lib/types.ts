@@ -89,6 +89,7 @@ export interface Profile {
   display_name: string;
   pay_handle: string; // a Venmo/PayPal/Revolut handle or link
   countries_goal?: number | null; // how many countries they're aiming for (0013)
+  photo?: string | null; // a small square JPEG as a data: URL (0015)
 }
 
 export interface BookingPerson {
