@@ -26,9 +26,9 @@ export default function Privacy() {
           reach the stored data to keep it working.
         </p>
         <p>
-          If you accept someone as a friend, or they accept you, you can each see the country the other is in today, how many countries they
-          have been to, and their name, username and photo, but not their trips. If you ask to be someone&apos;s friend, they see your
-          name, username and photo. Your email takes the place of a username if you haven&apos;t picked one. Either of you can end it at any time.
+          If you accept someone as a friend, or they accept you, you can each see where the other is today (their country, and their city
+          only if they turn that on), how many countries they have been to, and their name, username and photo, but not their trips. If you ask to be someone&apos;s friend, they see your
+          name, username and photo. Your email takes the place of a username if you haven&apos;t picked one. You choose what they see on the Friends tab, and either of you can end it at any time.
         </p>
         <h2>Where it is kept</h2>
         <p>

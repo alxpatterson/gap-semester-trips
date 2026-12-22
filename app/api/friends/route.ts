@@ -1,15 +1,17 @@
 /**
- * Your friends, and for those who accepted, the country they're in and how many they've been to.
+ * Your friends, and for those who accepted, where they are today and how many countries they've
+ * been to, as far as each has chosen to share it.
  *
  * It reads with the service key because friends can't read each other's trips, and it has to stay
- * that way: only the finished country and count leave here, never a trip, a date or a place. The
+ * that way: only what shareOnly() lets through leaves here, never a trip or a date. The
  * caller proves who they are with their Supabase session, and sees only their own friendships.
  *
  * POST, though it only reads: the service worker answers GETs from its cache first.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { travelsOn, whereabouts, type FriendsReply } from "@/lib/friends";
+import { shareOnly, sharingOf, travelsOn, whereabouts, type FriendsReply } from "@/lib/friends";
 import { dayNum } from "@/lib/logic";
+import { cityToday } from "@/lib/spots";
 import type { CountryMark, MemberRole, PlanKind, Profile, Trip } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -65,11 +67,14 @@ export async function POST(req: Request) {
     const friends = rows.filter((r) => r.accepted_at);
     const emails = friends.map(other);
 
-    const [profiles, members] = await Promise.all([
-      allIn<Profile>(sb, "profiles", "email,display_name,photo,username", "email", [me, ...rows.map(other)], ["email"]),
+    const [profiles, members, probe] = await Promise.all([
+      // Every column, so this works before 0017 has added the sharing ones. Few of them are sent on.
+      allIn<Profile>(sb, "profiles", "*", "email", [me, ...rows.map(other)], ["email"]),
       allIn<{ plan_id: string; email: string; role: MemberRole; plans: { kind?: PlanKind } | null }>(
-        sb, "plan_members", "plan_id,email,role,plans(kind)", "email", emails, ["plan_id", "email"],
+        sb, "plan_members", "plan_id,email,role,plans(kind)", "email", [me, ...emails], ["plan_id", "email"],
       ),
+      // Only whether the sharing columns are there.
+      sb.from("profiles").select("share_city").limit(1),
     ]);
     const theirs = members.filter((m) => travelsOn(m.role, m.plans?.kind));
     const planIds = [...new Set(theirs.map((m) => m.plan_id))];
@@ -78,26 +83,30 @@ export async function POST(req: Request) {
       allIn<CountryMark>(sb, "country_marks", "plan_id,code,mark", "plan_id", planIds, ["plan_id", "code"]),
     ]);
 
-    const person = (r: Row) => {
-      const email = other(r);
-      const p = profiles.find((x) => x.email === email);
-      return { id: r.id, name: p?.display_name || email.split("@")[0], username: p?.username ?? null, email: p?.username ? null : email, photo: p?.photo ?? null };
+    const profileOf = (email: string) => profiles.find((x) => x.email === email);
+    const person = (id: string, email: string) => {
+      const p = profileOf(email);
+      return { id, name: p?.display_name || email.split("@")[0], username: p?.username ?? null, email: p?.username ? null : email, photo: p?.photo ?? null };
+    };
+    const seen = (id: string, email: string) => {
+      const plans = new Set(theirs.filter((m) => m.email === email).map((m) => m.plan_id));
+      const w = whereabouts(trips.filter((t) => plans.has(t.plan_id)), marks.filter((m) => plans.has(m.plan_id)), today, cityToday);
+      return { ...person(id, email), ...shareOnly(w, sharingOf(profileOf(email))) };
     };
     const reply: FriendsReply = {
       on: true,
-      username: profiles.find((p) => p.email === me)?.username ?? null,
+      username: profileOf(me)?.username ?? null,
+      me: seen("me", me),
+      sharing: probe.error ? null : sharingOf(profileOf(me)),
       friends: friends
-        .map((r) => {
-          const plans = new Set(theirs.filter((m) => m.email === other(r)).map((m) => m.plan_id));
-          return { ...person(r), ...whereabouts(trips.filter((t) => plans.has(t.plan_id)), marks.filter((m) => plans.has(m.plan_id)), today) };
-        })
+        .map((r) => seen(r.id, other(r)))
         .sort((a, b) => Number(b.travelling) - Number(a.travelling) || a.name.localeCompare(b.name)),
-      incoming: askedOf.filter((r) => !r.accepted_at).map(person),
+      incoming: askedOf.filter((r) => !r.accepted_at).map((r) => person(r.id, r.requester)),
       // They haven't said yes, so no name, photo, or email the caller didn't type themselves.
       outgoing: asker
         .filter((r) => !r.accepted_at)
         .map((r) => {
-          const username = r.by_username ? person(r).username : null;
+          const username = r.by_username ? profileOf(r.addressee)?.username ?? null : null;
           return { id: r.id, label: r.by_username ? (username ? `@${username}` : "Someone who has since dropped their username") : r.addressee };
         }),
     };

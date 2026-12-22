@@ -227,7 +227,7 @@ export default function MapTab({
  * Loads the map module the first time the tab is opened. On a phone with no signal that fetch can
  * fail, and the rest of the tab still works, so the failure says so plainly instead of blanking.
  */
-function MapCanvas(props: WorldMapProps) {
+export function MapCanvas(props: WorldMapProps) {
   const [Map, setMap] = useState<ComponentType<WorldMapProps> | null>(null);
   const [failed, setFailed] = useState(false);
 
