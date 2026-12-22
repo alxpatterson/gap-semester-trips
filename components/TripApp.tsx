@@ -18,7 +18,7 @@ import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, typ
 import InstallHint from "./InstallHint";
 import MapTab from "./MapTab";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
-import { Onboarding, RecoveryScreen, SetPassword, SetupNeeded, SignIn } from "./SignIn";
+import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
 import { Sheet, useToast } from "./ui";
 
@@ -91,24 +91,19 @@ const writeCache = (c: Cache) => {
 export default function TripApp() {
   const [sb, setSb] = useState<SupabaseClient | null | undefined>(undefined);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [recovering, setRecovering] = useState(false);
 
   useEffect(() => {
     const client = getSupabase();
     setSb(client);
     if (!client) return;
     client.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = client.auth.onAuthStateChange((event, s) => {
-      if (event === "PASSWORD_RECOVERY") setRecovering(true);
-      setSession(s);
-    });
+    const { data } = client.auth.onAuthStateChange((_event, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
 
   if (sb === undefined || session === undefined) return null;
   if (sb === null) return <SetupNeeded />;
   if (!session) return <SignIn sb={sb} />;
-  if (recovering) return <RecoveryScreen sb={sb} onDone={() => setRecovering(false)} />;
   return <PlanLoader sb={sb} email={session.user.email ?? ""} />;
 }
 
@@ -745,7 +740,7 @@ function PlanView({
   } else if (view?.kind === "people") {
     sheet = (
       <Sheet title="Profile" onClose={() => setView(null)}>
-        <Account sb={sb} email={email} profile={social.profiles.find((p) => p.email === me)} social={social.on} onSaveProfile={saveProfile} toast={toast} />
+        <Account sb={sb} email={email} profile={social.profiles.find((p) => p.email === me)} social={social.on} onSaveProfile={saveProfile} />
         {syncLine}
         <div className="section-t">Trip to show</div>
         <p className="empty" style={{ padding: 0 }}>Pick the trip you want to see. The app opens to it next time too.</p>
@@ -1129,16 +1124,13 @@ function Account({
   profile,
   social,
   onSaveProfile,
-  toast,
 }: {
   sb: SupabaseClient;
   email: string;
   profile: Profile | undefined;
   social: boolean;
   onSaveProfile: (p: { display_name: string; pay_handle: string }) => Promise<boolean>;
-  toast: (m: string) => void;
 }) {
-  const [changing, setChanging] = useState(false);
   const me = email.toLowerCase();
   return (
     <>
@@ -1151,25 +1143,10 @@ function Account({
       </div>
       {social && <ProfileForm profile={profile} me={me} onSave={onSaveProfile} />}
       <div className="row-actions">
-        {!changing && (
-          <button className="btn small" onClick={() => setChanging(true)}>
-            Change password
-          </button>
-        )}
         <button className="btn small" onClick={() => sb.auth.signOut()}>
           Sign out
         </button>
       </div>
-      {changing && (
-        <SetPassword
-          sb={sb}
-          onDone={() => {
-            setChanging(false);
-            toast("Password changed");
-          }}
-          onCancel={() => setChanging(false)}
-        />
-      )}
     </>
   );
 }
@@ -1213,8 +1190,8 @@ function People({
   return (
     <>
       <p className="empty" style={{ padding: 0 }}>
-        Editors can change trips, bookings and the budget. Viewers see everything but can&apos;t change anything. Someone without an
-        account gets in by signing up with the email you add here.
+        Editors can change trips, bookings and the budget. Viewers see everything but can&apos;t change anything. They get in by
+        signing in with Google, so add the email of their Google account.
       </p>
       {role === "viewer" && <p className="empty" style={{ padding: 0 }}>You have view-only access to this plan.</p>}
       <ul className="people">

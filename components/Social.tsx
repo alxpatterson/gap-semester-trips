@@ -673,8 +673,8 @@ export function TripSocial({
               <p className="fine">
                 This moves {trip.title}
                 {tripBookings ? ` and its ${tripBookings} booking${tripBookings > 1 ? "s" : ""}` : ""} into a new shared trip. It still shows
-                on your calendar, and everyone on this plan keeps access. The people above can edit it; anyone without an account gets in when
-                they sign up with that email. You can&apos;t undo this from the app.
+                on your calendar, and everyone on this plan keeps access. The people above can edit it, and get in by
+                signing in with Google using that email. You can&apos;t undo this from the app.
               </p>
               <div className="row-actions">
                 <button className="btn primary" disabled={saving}>
