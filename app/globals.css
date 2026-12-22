@@ -526,6 +526,9 @@ a { color: var(--link); }
 .f input, .f select, .f textarea { border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 10px; background: var(--bg); color: var(--ink); font-size: 16px; width: 100%; min-width: 0; }
 .f textarea { min-height: 70px; resize: vertical; }
 .f .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* In a card on a phone, two date boxes are wider than the card, so the pairs stack. */
+.card .f .two { grid-template-columns: repeat(auto-fit, minmax(min(168px, 100%), 1fr)); }
+.card .f .two > *, .card .f .two input { min-width: 0; }
 .f .check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
 .f .check input { width: auto; }
 /* A trip's bookings: icon, what and when, status. */
@@ -554,7 +557,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .feed .btn { flex: none; }
 
 /* Sign-in and setup */
-.center { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); }
+.center { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 24px max(16px, env(safe-area-inset-right, 0px)) 24px max(16px, env(safe-area-inset-left, 0px)); }
 .card { background: var(--surface); border: 0; box-shadow: var(--shadow); border-radius: var(--r-lg); padding: 24px; width: min(420px, 100%); display: flex; flex-direction: column; gap: 14px; }
 .card h1 { font-family: var(--display); font-weight: 700; font-size: 26px; margin: 0; }
 .card p { margin: 0; color: var(--ink); }
