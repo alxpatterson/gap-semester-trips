@@ -9,7 +9,8 @@ import type { Booking, BookingPerson, Category, CountryMark, Expense, MarkKind, 
 import { nameOf } from "@/lib/split";
 import BudgetPanel, { BudgetChip } from "./BudgetPanel";
 import CalendarFeed from "./CalendarFeed";
-import { syncGoogleCalendar } from "./googleCalendar";
+import { catchUpMyCalendar, CONNECT_OUTCOME, syncGoogleCalendar } from "./gcalClient";
+import GoogleCalendar from "./GoogleCalendar";
 import Bookings, { type CategoryFilter, type StatusFilter } from "./Bookings";
 import Tasks from "./Tasks";
 import { CalendarPanel, HomeWeek, TripRail } from "./Calendar";
@@ -398,6 +399,18 @@ function PlanView({
    * show under Trip settings, where the calendar is.
    */
   const pushCalendar = () => void syncGoogleCalendar(sb, planId).catch(() => {});
+
+  // Back from connecting a calendar at Google: say how it went, and tidy the address.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const outcome = url.searchParams.get("gcal");
+    if (outcome) {
+      url.searchParams.delete("gcal");
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      if (CONNECT_OUTCOME[outcome]) toast(CONNECT_OUTCOME[outcome]);
+    }
+    catchUpMyCalendar(sb, planId).catch(() => {});
+  }, [sb, planId, toast]);
 
   const saveTrip = async (data: TripInput, id?: string) => {
     const done = await run(
@@ -867,6 +880,7 @@ function PlanView({
         </div>
         <div className="section-t">Trip settings{plan ? ` · ${plan.name}` : ""}</div>
         <PlanSettings sb={sb} plan={plan} canEdit={canEdit} onSaved={load} toast={toast} />
+        {plan && <GoogleCalendar key={planId} sb={sb} planId={planId} online={online} toast={toast} />}
         {plan && <CalendarFeed sb={sb} plan={plan} canEdit={canEdit} onRotated={load} toast={toast} />}
         <People sb={sb} planId={planId} email={email} role={role} profiles={social.profiles} toast={toast} />
       </Sheet>

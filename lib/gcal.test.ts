@@ -2,7 +2,8 @@ import { generateKeyPairSync } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { APP_TAG, bookingToEvent, diffEvents, eventId, planEvents, tripToEvent, type GEvent } from "./gcal";
-import { pushCalendar } from "./gcal-push";
+import { COOKIE, openState, packState, SCOPE } from "./gcal-connect";
+import { emptyPerson, pushCalendar, pushPeople, pushPerson, type Connection } from "./gcal-push";
 import type { Booking, Trip } from "./types";
 import { instantOf, knownZones, zoneOf } from "./zones";
 
@@ -97,6 +98,10 @@ describe("diffEvents", () => {
   });
 });
 
+// The callback route makes its own database client; tests hand it the fake one.
+const fake = vi.hoisted(() => ({ sb: null as unknown }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => fake.sb }));
+
 /** Enough of Google Calendar to hold the push to its rules. */
 describe("pushCalendar", () => {
   const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048, privateKeyEncoding: { type: "pkcs8", format: "pem" }, publicKeyEncoding: { type: "spki", format: "pem" } });
@@ -104,17 +109,24 @@ describe("pushCalendar", () => {
   let db: Record<string, Record<string, unknown>[]>;
   let broken: string | null;
   let writes: number;
+  let revoked: boolean;
+  let granted: string;
+  let calendars: Set<string>;
   let deny: { status: number; reason: string } | null;
 
   const sb = {
     from: (table: string) => {
       let rows = db[table];
+      let patch: object | null = null;
       const q = {
         select: () => q,
         eq: (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), q),
         in: (k: string, v: unknown[]) => ((rows = rows.filter((r) => v.includes(r[k]))), q),
         limit: () => q,
-        then: (ok: (r: unknown) => unknown) => ok(broken === table ? { data: null, error: { message: "down" } } : { data: structuredClone(rows), error: null }),
+        update: (v: object) => ((patch = v), q),
+        upsert: (v: Record<string, unknown>) => ((db[table] = [...db[table].filter((r) => r.email !== v.email), v]), q),
+        maybeSingle: async () => ({ data: structuredClone(rows[0] ?? null), error: null }),
+        then: (ok: (r: unknown) => unknown) => (patch && rows.forEach((r) => Object.assign(r, patch)), ok)(broken === table ? { data: null, error: { message: "down" } } : { data: structuredClone(rows), error: null }),
       };
       return q;
     },
@@ -126,6 +138,10 @@ describe("pushCalendar", () => {
     google = new Map();
     broken = deny = null;
     writes = 0;
+    revoked = false;
+    granted = SCOPE;
+    calendars = new Set(["hers"]);
+    fake.sb = sb;
     db = {
       plans: [{ id: PLAN, kind: "personal" }, { id: GROUP, kind: "group" }],
       plan_members: [{ plan_id: PLAN, email: "a@example.com", role: "owner" }, { plan_id: GROUP, email: "a@example.com", role: "owner" }],
@@ -137,11 +153,18 @@ describe("pushCalendar", () => {
     vi.stubEnv("GOOGLE_CALENDAR_PLAN_ID", PLAN);
     vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
       const reply = (status: number, body: unknown = {}) => (status === 204 ? new Response(null, { status }) : Response.json(body, { status }));
-      if (input.includes("oauth2")) return reply(200, { access_token: "t" });
+      if (input.includes("oauth2")) return revoked ? reply(400, { error: "invalid_grant" }) : reply(200, { access_token: "t", refresh_token: "r2", scope: granted });
       if (deny) return reply(deny.status, { error: { errors: [{ reason: deny.reason }] } });
       const url = new URL(input);
       const id = url.pathname.split("/events/")[1];
-      if (init.method === "GET") return reply(200, { timeZone: "UTC", items: [...google.values()].filter((e) => !e.gone && e.extendedProperties?.private.app === APP_TAG) });
+      const calendar = decodeURIComponent(url.pathname.split("/calendars/")[1] ?? "").split("/")[0];
+      if (!url.pathname.includes("/events")) {
+        if (init.method === "POST") calendars.add("new");
+        else if (!calendars.has(calendar)) return reply(404);
+        else if (init.method === "DELETE") calendars.delete(calendar);
+        return reply(200, { id: calendar || "new" });
+      }
+      if (init.method === "GET") return reply(200, { timeZone: "UTC", items: [...google.values()].filter((e) => !e.gone && (!url.searchParams.has("privateExtendedProperty") || e.extendedProperties?.private.app === APP_TAG)) });
       writes++;
       if (init.method === "DELETE") {
         const e = google.get(id);
@@ -201,5 +224,97 @@ describe("pushCalendar", () => {
   it("does nothing until it is set up", async () => {
     vi.stubEnv("GOOGLE_CALENDAR_ID", "");
     expect(await pushCalendar(sb)).toBeNull();
+  });
+
+  describe("a calendar someone connected", () => {
+    const hers = (over: Partial<Connection> = {}): Connection => ({ email: "b@example.com", refresh_token: "r", calendar_id: "hers", plan_ids: [PLAN], last_error: "", ...over });
+    beforeEach(() => {
+      vi.stubEnv("GOOGLE_CALENDAR_ID", "");
+      vi.stubEnv("GOOGLE_OAUTH_CLIENT_ID", "id");
+      vi.stubEnv("GOOGLE_OAUTH_CLIENT_SECRET", "secret");
+      vi.stubEnv("SUPABASE_URL", "https://db.example.com");
+      vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "key");
+      db.google_calendars = [{ ...hers() }];
+      db.plan_members.push({ plan_id: PLAN, email: "b@example.com", role: "viewer" });
+      db.trips.push({ ...trip({ plan_id: GROUP, id: "ski", title: "Ski", kind: "weekend" }) });
+    });
+
+    it("shows the trips they chose, and only while they're on them", async () => {
+      await pushPerson(sb, hers());
+      expect(live()).toHaveLength(4);
+      db.plan_members = db.plan_members.filter((m) => m.email !== "b@example.com");
+      await pushPerson(sb, hers());
+      expect(live()).toEqual([]);
+    });
+    it("always includes trips shared with them, and never a plan they didn't choose", async () => {
+      db.plan_members.push({ plan_id: GROUP, email: "b@example.com", role: "editor" });
+      await pushPerson(sb, hers({ plan_ids: [] }));
+      expect(live()).toEqual(["Ski"]);
+    });
+    it("doesn't repeat what the calendar in the environment already shows its owner", async () => {
+      vi.stubEnv("GOOGLE_CALENDAR_ID", "cal@group.calendar.google.com");
+      await pushPerson(sb, hers({ email: "a@example.com" }));
+      expect(live()).toEqual([]);
+    });
+    it("is updated by anyone's save to a plan it shows, and no other", async () => {
+      await pushPeople(sb, GROUP);
+      await pushPeople(sb, PLAN, "b@example.com");
+      expect(live()).toEqual([]);
+      await pushPeople(sb, PLAN);
+      expect(live()).toHaveLength(4);
+    });
+    it("keeps the reason it stopped working, and clears it once it works", async () => {
+      revoked = true;
+      await expect(pushPerson(sb, hers())).rejects.toThrow("Connect it again");
+      expect(db.google_calendars[0].last_error).toContain("Connect it again");
+      revoked = false;
+      await pushPerson(sb, db.google_calendars[0] as Connection);
+      expect(db.google_calendars[0].last_error).toBe("");
+    });
+    it("deletes nothing when the database can't be read", async () => {
+      await pushPerson(sb, hers());
+      for (broken of ["trips", "bookings", "plans", "plan_members"]) await expect(pushPerson(sb, hers())).rejects.toThrow("Couldn't read");
+      expect(live()).toHaveLength(4);
+    });
+    it("leaves with its events, but keeps a calendar holding something of theirs", async () => {
+      await pushPerson(sb, hers());
+      google.set("own", { id: "own", summary: "Dentist" } as GEvent);
+      await emptyPerson(hers());
+      expect([live(), calendars.has("hers")]).toEqual([["Dentist"], true]);
+      google.delete("own");
+      await emptyPerson(hers());
+      expect(calendars.has("hers")).toBe(false);
+    });
+
+    const state = (over = {}) => packState({ email: "b@example.com", plan: GROUP, zone: "Europe/Rome", nonce: "n", exp: Date.now() + 1000, ...over });
+    const comeBack = async (s: string, nonce = "n") => {
+      const { GET } = await import("../app/api/gcal/callback/route");
+      const res = await GET(new Request(`https://app.example.com/api/gcal/callback?code=c&state=${s}`, { headers: { cookie: `x=1; ${COOKIE}=${nonce}` } }));
+      return res.headers.get("location");
+    };
+    it("only accepts the browser that started, in time, unaltered", () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      expect(openState(state(), "n")?.email).toBe("b@example.com");
+      expect(openState(state(), "other")).toBeNull();
+      expect(openState(state(), "")).toBeNull();
+      expect(openState(state({ exp: 1 }), "n")).toBeNull();
+      const forged = Buffer.from(JSON.stringify({ email: "a@example.com", nonce: "n", exp: Date.now() + 1000 })).toString("base64url");
+      expect(openState(`${forged}.${state().split(".")[1]}`, "n")).toBeNull();
+    });
+    it("makes a calendar the first time, and keeps it when connected again", async () => {
+      db.google_calendars = [];
+      expect(await comeBack(state())).toBe("/?gcal=connected");
+      expect(db.google_calendars).toEqual([{ email: "b@example.com", refresh_token: "r2", calendar_id: "new", plan_ids: [GROUP], last_error: "" }]);
+      db.google_calendars = [{ ...hers() }];
+      expect(await comeBack(state())).toBe("/?gcal=connected");
+      expect(db.google_calendars[0]).toMatchObject({ calendar_id: "hers", plan_ids: [PLAN, GROUP] });
+    });
+    it("stores nothing for a stranger's link or an unticked box", async () => {
+      db.google_calendars = [];
+      expect(await comeBack(state(), "other")).toBe("/?gcal=failed");
+      granted = "openid";
+      expect(await comeBack(state())).toBe("/?gcal=unticked");
+      expect(db.google_calendars).toEqual([]);
+    });
   });
 });

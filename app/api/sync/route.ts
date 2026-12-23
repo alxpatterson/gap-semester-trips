@@ -11,9 +11,10 @@
  * his girlfriend typed is therefore safe from it.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { after } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { MAX_PROCESSED_IDS, normalizeBooking, normalizeTrip, processedIds, rowsOf, sharedTripFor, SYNC_SOURCE, SyncError, updatableFields, type SharedTrip } from "@/lib/sync";
-import { pushCalendar } from "@/lib/gcal-push";
+import { pushCalendar, pushPeople } from "@/lib/gcal-push";
 import type { TripKind } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -234,6 +235,8 @@ export async function POST(req: Request) {
     // Google Calendar too, when one is set up. Its trouble is reported, never the sync's failure:
     // the bookings are saved by now. Running it daily also catches anything a save missed.
     const calendar = await pushCalendar(sb).catch((e) => ({ error: e instanceof Error ? e.message : "Google Calendar failed" }));
+    // Everyone's own calendars get the same daily catch-up, once the sync has its answer.
+    after(() => pushPeople(sb));
 
     return json({ ...(calendar ? { calendar } : {}), added, sharedAdded, updated, skipped, tripsAdded, unfiled, review: bookings.filter((b) => b.status === "review").length, remembered: seen.length, limit: MAX_PROCESSED_IDS });
   } catch (e) {

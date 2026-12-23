@@ -12,7 +12,15 @@ export default function Privacy() {
         <h2>From Google</h2>
         <p>
           When you sign in with Google, the app receives your name, email address and profile picture. It uses them only to sign you in and to
-          know which trips you are on. It doesn&apos;t ask for access to your Gmail, contacts or Google Calendar.
+          know which trips you are on. Signing in gives it no access to your Gmail, contacts or Google Calendar.
+        </p>
+        <p>
+          If you choose to connect Google Calendar, the app makes a calendar of its own in your account and writes your trips and bookings to
+          it. The permission covers only calendars the app made, so it can&apos;t see your other calendars. The app keeps the key Google gives
+          it for this on its server, uses it for nothing else, and deletes it when you disconnect, which you can do in the app at any time.
+          Its use of information from Google follows the{" "}
+          <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the
+          Limited Use requirements.
         </p>
         <h2>What you add</h2>
         <p>
@@ -22,7 +30,7 @@ export default function Privacy() {
         <h2>Who can see it</h2>
         <p>
           People on the same trip can see that trip and each other&apos;s names, emails, payment details and profile photos. Anyone given a trip&apos;s calendar link can
-          read that trip. A shared trip may also be copied to the Google Calendar of the person who shared it. The person who runs the app can
+          read that trip. Anyone on a trip can have it copied to their own Google Calendar. The person who runs the app can
           reach the stored data to keep it working.
         </p>
         <p>
