@@ -9,6 +9,9 @@ import {
   clockRange,
   clockUntil,
   mergeStays,
+  runOf,
+  stayHues,
+  stayLanes,
   bookingsOn,
   bookingWhen,
   budgetSummary,
@@ -564,6 +567,42 @@ describe("mergeStays", () => {
   it("keeps stays apart when there is a gap or a different hotel", () => {
     const list = [st("a", "The Standard", "2027-01-01", "2027-01-02"), st("b", "The Standard", "2027-01-03", "2027-01-04"), st("c", "Other", "2027-01-04", "2027-01-05")];
     expect(mergeStays(list)).toBe(list);
+  });
+});
+
+describe("stayHues", () => {
+  const st = (id: string, title: string, date: string, end_date: string) => ({ id, type: "stay" as const, title, date, end_date });
+  it("gives each hotel its own shade, and the same one when you go back", () => {
+    const h = stayHues([st("a", "Flat", "2027-01-01", "2027-01-05"), st("b", "Hyatt", "2027-01-05", "2027-01-07"), st("c", "Flat — again", "2027-01-07", "2027-01-09")]);
+    expect(h.get("a")).not.toBe(h.get("b"));
+    expect(h.get("c")).toBe(h.get("a"));
+  });
+  it("never matches a stay it overlaps, however many hotels there are", () => {
+    const trips = Array.from({ length: 12 }, (_, i) => st(`w${i}`, `Hotel ${i}`, `2027-02-${String(i * 2 + 1).padStart(2, "0")}`, `2027-02-${String(i * 2 + 2).padStart(2, "0")}`));
+    const h = stayHues([st("flat", "Flat", "2027-01-01", "2027-03-15"), ...trips]);
+    for (const t of trips) expect(h.get(t.id)).not.toBe(h.get("flat"));
+  });
+});
+
+describe("stayLanes", () => {
+  it("puts overlapping stays on lines of their own and back-to-back ones together", () => {
+    const st = (id: string, date: string, end_date: string) => ({ id, date, end_date });
+    const l = stayLanes([st("wk2", "2027-01-17", "2027-01-18"), st("flat", "2027-01-08", "2027-03-15"), st("wk", "2027-01-15", "2027-01-17"), st("paris", "2027-01-06", "2027-01-08")]);
+    expect(Object.fromEntries(l)).toEqual({ paris: 0, flat: 0, wk: 1, wk2: 1 });
+  });
+});
+
+describe("runOf", () => {
+  const week = [["a"], ["a"], ["a", "b"], ["b"], [], ["c"], ["c", "d", "c2"]];
+  it("measures an unbroken run, counting a shared day by its share", () => {
+    expect(runOf(week, "a", 0)).toEqual({ opens: true, days: 2.5 });
+    expect(runOf(week, "a", 1).opens).toBe(false);
+    expect(runOf(week, "b", 2)).toEqual({ opens: true, days: 1.5 });
+  });
+  it("starts again after something stands in between", () => {
+    const w = [["a"], ["a", "x"], ["a"]];
+    expect(runOf(w, "a", 0).days).toBe(1.5);
+    expect(runOf(w, "a", 2)).toEqual({ opens: true, days: 1 });
   });
 });
 

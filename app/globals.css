@@ -16,6 +16,8 @@
   /* Calendar events: black text in both modes, so in the dark the boxes are solid pastel rather than a wash.
      --ev-plain is for event text with no box behind it. */
   --ev-ink: #000; --ev-plain: #000; --ev-fill: 42%; --ev-hover: 58%; --ev-gap: 0%;
+  /* Stays: shades close to the base green, so they read as one kind of thing and still tell apart. */
+  --stay-0: #A3D9C0; --stay-1: #C6DB98; --stay-2: #97D3DB; --stay-3: #94CB99; --stay-4: #CFDCC0;
   --tab-fill: 32%;       /* the folder tabs: a paler wash than the events, with --ev-plain text */
   --tint: 42%;           /* how much hue goes into a translucent wash */
   /* One tight radius scale: marks, then controls, then the panels that hold them. Nothing is a capsule. */
@@ -39,6 +41,7 @@
     --map-idea: color-mix(in srgb, var(--k-weekend) 40%, var(--map-land));
     --link: #9FD9BE;
     --alert: #E79A93;
+    --stay-0: #9FD9BE; --stay-1: #C2D893; --stay-2: #93D0D8; --stay-3: #8FC694; --stay-4: #CAD8BB;
     --tint: 24%; --tab-fill: 26%;
     --ev-plain: var(--ink); --ev-fill: 100%; --ev-hover: 84%; --ev-gap: 65%;
     --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 26px -14px rgba(0, 0, 0, .60);
@@ -179,6 +182,7 @@ a { color: var(--link); }
 /* Icon tile: the square that anchors every booking row, coloured by category */
 .c-stays { --kc: var(--k-base); } .c-transport { --kc: var(--k-travel); } .c-food { --kc: var(--k-weekend); }
 .c-events { --kc: var(--k-event); } .c-other { --kc: var(--k-other); }
+.st-0 { --kc: var(--stay-0); } .st-1 { --kc: var(--stay-1); } .st-2 { --kc: var(--stay-2); } .st-3 { --kc: var(--stay-3); } .st-4 { --kc: var(--stay-4); }
 .tile { width: 46px; height: 46px; flex: none; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--kc) var(--tint), transparent); color: color-mix(in srgb, var(--kc) 45%, var(--ink)); }
 .tile svg { width: 22px; height: 22px; }
 
@@ -209,11 +213,17 @@ a { color: var(--link); }
 .wgut.wtimes span { position: absolute; right: 5px; transform: translateY(-50%); font-size: 10px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bar.gap { background: none; pointer-events: none; }
 /* Where you sleep: a row of its own at the top of each day, between the trip bars and the bookings. */
-.wstay { display: flex; gap: 2px; min-height: 32px; align-items: center; min-width: 0; padding: 5px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.wstay { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-height: 32px; min-width: 0; padding: 5px 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .wstay.today { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.sbar { display: flex; align-items: center; gap: 4px; flex: 1 1 0; min-width: 0; height: 22px; line-height: 22px; }
-.sbar .bed { width: 13px; height: 13px; flex: none; color: var(--ev-ink); }
-.sbar .lbl { overflow: hidden; text-overflow: ellipsis; }
+.slane { position: relative; display: flex; gap: 2px; height: 22px; }
+/* Opaque, and a pixel over the day line, so the line doesn't cut through the name. */
+.sbar { position: relative; flex: 1 1 0; min-width: 0; height: 22px; background: color-mix(in srgb, var(--kc) var(--ev-fill), var(--surface)); }
+.sbar:not(.e) { margin-right: -1px; }
+/* A stay's name, centred over all its days. Where the week scrolls sideways it slides to stay in view. */
+.srun { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; padding: 0 6px; }
+.slbl { position: sticky; left: 46px; right: 6px; display: flex; align-items: center; gap: 4px; max-width: 100%; margin: 0 auto; height: 22px; line-height: 22px; font-size: 11.5px; font-weight: 500; white-space: nowrap; color: var(--ev-ink); }
+.slbl .bed { width: 13px; height: 13px; flex: none; }
+.slbl .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mstay { display: flex; align-items: center; gap: 3px; min-width: 0; margin: 0 6px; font-size: 11px; color: var(--ev-plain); }
 .mstay .bed { width: 12px; height: 12px; flex: none; }
 .mstay .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -233,7 +243,10 @@ a { color: var(--link); }
   .wgrid.mini .wplace .bar { height: 28px; line-height: 28px; font-size: 12px; padding: 0 5px; }
   .wgrid.mini .wplace .bar:not(.cont) .lbl { width: calc((100% + 10px) * var(--run, 1) - 10px); }
 }
-.wgrid.mini .wplace .bar.cont .lbl, .wgrid.mini .wstay .bar.cont .lbl { visibility: hidden; }
+.wgrid.mini .slbl { left: 34px; }
+/* Too little room on a phone for a bed and a name: the name wins. */
+@media (max-width: 640px) { .wgrid.mini .srun { padding: 0 4px; } .srun.tight .bed { display: none; } }
+.wgrid.mini .wplace .bar.cont .lbl { visibility: hidden; }
 @media (max-width: 640px) { .wgrid.mini .wbk .tm { font-size: 10px; } .wgrid.mini .wbk.tblk { padding-inline: 3px; font-size: 10.5px; } }
 /* A timed booking on the week's timeline, placed by its hour. */
 .wgrid .wbk.tblk { position: absolute; margin: 0; display: flex; flex-direction: column; overflow: hidden; padding: 2px 5px; z-index: 1; }
@@ -242,7 +255,7 @@ a { color: var(--link); }
 .wbk.tblk.short .n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wbk.tblk.short .n .tm { display: inline; }
 @media (min-width: 640px) {
-  .wplace .bar.cont .lbl, .wstay .bar.cont .lbl { visibility: hidden; }
+  .wplace .bar.cont .lbl { visibility: hidden; }
   .wplace .bar:not(.cont) { overflow: visible; }
   .wplace .bar:not(.cont) .lbl { position: relative; z-index: 1; width: calc((100% + 20px) * var(--run, 1) - 20px); }
 }
@@ -731,7 +744,7 @@ span.avatar:hover { opacity: 1; }
 .dstay { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; width: 100%; border: 0; border-radius: var(--r-md); padding: 8px 12px 8px 8px; background: color-mix(in srgb, var(--kc) var(--ev-fill), transparent); color: var(--ev-ink); }
 .dstay:hover { background: color-mix(in srgb, var(--kc) var(--ev-hover), transparent); }
 .dstay.out { opacity: .8; }
-.dstay .tile { color: var(--ev-ink); }
+.dstay .tile { --kc: inherit; color: var(--ev-ink); }
 .dstay .n { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dstay .ttl { font-weight: 700; font-size: 14px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .dstay .sub { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ev-ink); overflow-wrap: anywhere; }

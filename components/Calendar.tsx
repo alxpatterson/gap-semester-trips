@@ -10,6 +10,9 @@ import {
   blockTime,
   timeWindow,
   mergeStays,
+  runOf,
+  stayHues,
+  stayLanes,
   dayStops,
   addDays,
   DOWS_LONG,
@@ -364,6 +367,7 @@ function DayView({
 }) {
   const here = tripsOn(trips, anchor);
   const { stays, timed } = daySchedule(bookings, anchor);
+  const hues = useMemo(() => stayHues(bookings), [bookings]);
   const scroller = useRef<HTMLDivElement>(null);
   const hours = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; time?: string } | null>(null);
@@ -467,7 +471,7 @@ function DayView({
                 ? ["Check out today"]
                 : [`Night ${night} of ${n}`, `out ${fmtDate(b.end_date!)}`];
           return (
-            <button key={b.id} className={`dstay c-stays ${phase}`} onClick={() => onBooking(b.id)}>
+            <button key={b.id} className={`dstay c-stays st-${hues.get(b.id) ?? 0} ${phase}`} onClick={() => onBooking(b.id)}>
               <TypeTile type="stay" />
               <span className="n">
                 <span className="ttl">{b.title}</span>
@@ -575,19 +579,13 @@ function WeekGrid({
   // Where you are, one line a day: trips that share a day split it side by side, in the order you're in them.
   const stopsOn = (d: string) => dayStops(trips, d).flat();
   const stops = [addDays(days[0], -1), ...days, addDays(days[6], 1)].map(stopsOn);
-  /** How far a tab opening in this column runs unbroken, in widths of its first piece, so its name can use the whole tab. */
-  const tabRun = (t: Trip, col: number) => {
-    let days = 0;
-    for (let c = col; c < 7; c++) {
-      const on = stops[c + 1];
-      if (!on.includes(t) || (c > col && on[0] !== t)) break;
-      days += 1 / on.length;
-      if (on[on.length - 1] !== t) break;
-    }
-    return days * stops[col + 1].length;
-  };
   const sched = days.map((d) => daySchedule(bookings, d));
   const sleep = sched.map((x) => x.stays);
+  const stopIds = stops.slice(1, 8).map((x) => x.map((t) => t.id));
+  // Stays that overlap (a weekend hotel while the flat is still yours) get a line each; back-to-back ones share one.
+  const laneOf = stayLanes(sleep.flat().map(({ b }) => b));
+  const lanes = Array.from({ length: Math.max(0, ...laneOf.values()) + 1 }, (_, l) => sleep.map((x) => x.filter(({ b }) => laneOf.get(b.id) === l)));
+  const hues = useMemo(() => stayHues(bookings), [bookings]);
   // Each day is a timeline, like Google Calendar's week: a booking sits at its hour. Untimed ones go in an all-day row.
   const { lo, hi } = timeWindow(sched.flatMap((x) => x.timed));
   const PX = mini ? 26 : 44; // per hour
@@ -611,7 +609,7 @@ function WeekGrid({
                   <button
                     key={t.id}
                     className={`bar k-${t.kind} ${t.status === "idea" ? "idea" : ""} ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${opens ? "" : "cont"}`}
-                    style={opens ? ({ "--run": tabRun(t, col) } as CSSProperties) : undefined}
+                    style={opens ? ({ "--run": runOf(stopIds, t.id, col).days * stops[col + 1].length } as CSSProperties) : undefined}
                     title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
                     onClick={() => onTrip(t.id)}
                   >
@@ -634,19 +632,38 @@ function WeekGrid({
         {sleep.some((x) => x.length) &&
           days.map((d, col) => (
             <div key={`s-${d}`} data-day={d} data-peek={d} className={`wstay ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
-              {sleep[col].map(({ b, phase }) => {
-                const out = phase === "out";
-                const first = phase === "in" || (out && b.date === d);
+              {lanes.map((lane, l) => {
+                const ids = lane.map((x) => x.map(({ b }) => b.id));
                 return (
-                  <button
-                    key={b.id}
-                    className={`bar sbar c-stays ${first ? "s" : ""} ${out || col === 6 ? "e" : ""} ${first || col === 0 ? "" : "cont"} ${out ? "out" : ""}`}
-                    title={`${b.title} · ${fmtRange(b.date, b.end_date)}`}
-                    onClick={() => onBooking(b.id)}
-                  >
-                    <BedIcon />
-                    <span className="lbl">{b.title}</span>
-                  </button>
+                  <div key={l} className="slane">
+                    {lane[col].map(({ b, phase }) => {
+                      const out = phase === "out";
+                      const first = phase === "in" || (out && b.date === d);
+                      return (
+                        <button
+                          key={b.id}
+                          className={`bar sbar c-stays st-${hues.get(b.id) ?? 0} ${first ? "s" : ""} ${out || col === 6 ? "e" : ""}`}
+                          title={`${b.title} · ${fmtRange(b.date, b.end_date)}`}
+                          aria-label={b.title}
+                          onClick={() => onBooking(b.id)}
+                        />
+                      );
+                    })}
+                    {/* The name, in the middle of the days it covers rather than on the first; clicks go through to the bar. */}
+                    {lane[col].map(({ b }, i) => {
+                      const { opens, days: n } = runOf(ids, b.id, col);
+                      if (!opens) return null;
+                      const cell = 100 / lane[col].length;
+                      return (
+                        <span key={`n-${b.id}`} className={`srun ${n < 1.6 ? "tight" : ""}`} style={{ left: `${i * cell}%`, width: `${n * 100}%` }} aria-hidden="true">
+                          <span className="slbl">
+                            <BedIcon />
+                            <span className="lbl">{b.title}</span>
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </div>
                 );
               })}
             </div>

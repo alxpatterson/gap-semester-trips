@@ -443,6 +443,64 @@ export function mergeStays<T extends Pick<Booking, "type" | "date" | "end_date" 
   return bookings.filter((b) => !dropped.has(b)).map((b) => merged.get(b) ?? b);
 }
 
+/** How many shades the calendar has for stays: `--stay-0` and up in globals.css. */
+export const STAY_HUES = 5;
+
+/**
+ * Which shade each stay is drawn in, by booking id. A hotel keeps its shade when you go back to it, and a
+ * new one never takes the shade of a stay it touches or overlaps while there is another to give it.
+ */
+export function stayHues(bookings: Pick<Booking, "id" | "type" | "date" | "end_date" | "title">[]): Map<string, number> {
+  const hues = new Map<string, number>();
+  const byHotel = new Map<string, number>();
+  const stays = bookings.filter((b) => b.type === "stay" && b.date).sort((a, b) => a.date!.localeCompare(b.date!) || a.id.localeCompare(b.id));
+  let next = 0;
+  stays.forEach((b, i) => {
+    let hue = byHotel.get(hotelOf(b.title));
+    if (hue === undefined) {
+      const near = new Set(stays.slice(0, i).filter((x) => (x.end_date || x.date!) >= b.date!).map((x) => hues.get(x.id)));
+      hue = next;
+      for (let k = 0; k < STAY_HUES && near.has(hue); k++) hue = (hue + 1) % STAY_HUES;
+      next = (hue + 1) % STAY_HUES;
+      byHotel.set(hotelOf(b.title), hue);
+    }
+    hues.set(b.id, hue);
+  });
+  return hues;
+}
+
+/** Which line each stay goes on so none overlap: the first line free by its check-in day. Checking out and in on one day can share. */
+export function stayLanes(stays: Pick<Booking, "id" | "date" | "end_date">[]): Map<string, number> {
+  const lanes = new Map<string, number>();
+  const ends: string[] = [];
+  const list = [...new Map(stays.map((b) => [b.id, b])).values()].sort((a, b) => a.date!.localeCompare(b.date!) || (b.end_date || "").localeCompare(a.end_date || ""));
+  for (const b of list) {
+    let l = ends.findIndex((e) => e <= b.date!);
+    if (l < 0) l = ends.length;
+    ends[l] = b.end_date && b.end_date > b.date! ? b.end_date : b.date!;
+    lanes.set(b.id, l);
+  }
+  return lanes;
+}
+
+/**
+ * On a week drawn one column a day, whether something's piece in this column opens an unbroken run, and
+ * how many days wide that run is. Things sharing a day split it evenly, in order, so a run breaks where
+ * another one stands between two of its pieces.
+ */
+export function runOf(week: string[][], id: string, col: number): { opens: boolean; days: number } {
+  const before = week[col - 1];
+  const opens = !(before && before[before.length - 1] === id && week[col][0] === id);
+  let days = 0;
+  for (let c = col; c < week.length; c++) {
+    const on = week[c];
+    if (!on.includes(id) || (c > col && on[0] !== id)) break;
+    days += 1 / on.length;
+    if (on[on.length - 1] !== id) break;
+  }
+  return { opens, days };
+}
+
 /**
  * The hours a week's timeline should show: 8am to 10pm, stretched to the whole hour around anything
  * earlier or later. An overnight journey's cut ends (midnight on either side) don't stretch it; its
