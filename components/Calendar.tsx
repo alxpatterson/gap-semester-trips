@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
 
 import {
   BOOKING_TYPES,
@@ -447,12 +447,16 @@ function DayView({
   return (
     <div className={`dayv ${anchor === today ? "today" : ""}`} {...touchBind}>
       <div className="dayv-top">
-        {here.map((t) => (
-          <button key={t.id} className={`atrip k-${t.kind} ${t.status === "idea" ? "idea" : ""}`} onClick={() => onTrip(t.id)}>
-            <span className="t">{t.start_date === anchor ? `Arrive in ${t.place || t.title}` : t.title}</span>
-            <span className="d">{[t.place || KINDS[t.kind], fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
-          </button>
-        ))}
+        {here.length > 0 && (
+          <div className="dtabs">
+            {here.map((t) => (
+              <button key={t.id} className={`atrip k-${t.kind} ${t.status === "idea" ? "idea" : ""}`} onClick={() => onTrip(t.id)}>
+                <span className="t">{t.start_date === anchor ? `Arrive in ${t.place || t.title}` : t.title}</span>
+                <span className="d">{[t.place || KINDS[t.kind], fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {loaded && !here.length && <p className="anone">At base.</p>}
         {stays.map(({ b, phase, night }) => {
           const n = nights(b);
@@ -531,8 +535,8 @@ function DayView({
 }
 
 /**
- * Week: seven columns side by side. Trips run as continuous bars across the top, each in a fixed
- * lane so a bar lines up across the days it covers, then each day lists its own bookings.
+ * Week: seven columns side by side. Trips stand on the dates as folder tabs, each running across the
+ * days it covers; under the dates come the stays, then each day's bookings by the hour.
  */
 function WeekGrid({
   anchor,
@@ -571,6 +575,17 @@ function WeekGrid({
   // Where you are, one line a day: trips that share a day split it side by side, in the order you're in them.
   const stopsOn = (d: string) => dayStops(trips, d).flat();
   const stops = [addDays(days[0], -1), ...days, addDays(days[6], 1)].map(stopsOn);
+  /** How far a tab opening in this column runs unbroken, in widths of its first piece, so its name can use the whole tab. */
+  const tabRun = (t: Trip, col: number) => {
+    let days = 0;
+    for (let c = col; c < 7; c++) {
+      const on = stops[c + 1];
+      if (!on.includes(t) || (c > col && on[0] !== t)) break;
+      days += 1 / on.length;
+      if (on[on.length - 1] !== t) break;
+    }
+    return days * stops[col + 1].length;
+  };
   const sched = days.map((d) => daySchedule(bookings, d));
   const sleep = sched.map((x) => x.stays);
   // Each day is a timeline, like Google Calendar's week: a booking sits at its hour. Untimed ones go in an all-day row.
@@ -583,13 +598,7 @@ function WeekGrid({
   return (
     <div className="scroller" ref={scroller}>
       <div className={`wgrid ${mini ? "mini" : ""}`} ref={pick.ref as React.RefObject<HTMLDivElement>} {...pick.bind} {...peek.bind}>
-        {gutter("g-h")}
-        {days.map((d) => (
-          <div key={`h-${d}`} data-day={d} data-peek={d} className={`wdow ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
-            <span>{DOWS[weekday(d)]}</span>
-            <b>{+d.slice(8)}</b>
-          </div>
-        ))}
+        {/* Where you are: folder tabs standing on the dates, so a place never looks like the stay under them. */}
         {stops.some((x) => x.length) && gutter("g-p", "place")}
         {stops.some((x) => x.length) &&
           days.map((d, col) => (
@@ -597,20 +606,29 @@ function WeekGrid({
               {stops[col + 1].map((t) => {
                 const first = !stops[col].includes(t);
                 const last = !stops[col + 2].includes(t);
+                const opens = first || col === 0;
                 return (
                   <button
                     key={t.id}
-                    className={`bar k-${t.kind} ${t.status === "idea" ? "idea" : ""} ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${first || col === 0 ? "" : "cont"}`}
+                    className={`bar k-${t.kind} ${t.status === "idea" ? "idea" : ""} ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${opens ? "" : "cont"}`}
+                    style={opens ? ({ "--run": tabRun(t, col) } as CSSProperties) : undefined}
                     title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
                     onClick={() => onTrip(t.id)}
                   >
-                    {/* Repeated per column so a scrolled phone still names the bar; hidden once the whole week fits. */}
+                    {/* Repeated per column so a scrolled phone still names the tab; once the whole week fits, one name runs along it. */}
                     <span className="lbl">{t.title}</span>
                   </button>
                 );
               })}
             </div>
           ))}
+        {gutter("g-h", "head")}
+        {days.map((d) => (
+          <div key={`h-${d}`} data-day={d} data-peek={d} className={`wdow ${d === today ? "today" : ""} ${inSel(pick.sel, d) ? "sel" : ""}`}>
+            <span>{DOWS[weekday(d)]}</span>
+            <b>{+d.slice(8)}</b>
+          </div>
+        ))}
         {/* Where you sleep: one line at the top of every day. A changeover day splits it, the stay you leave on the left. */}
         {sleep.some((x) => x.length) && gutter("g-s")}
         {sleep.some((x) => x.length) &&
