@@ -9,6 +9,7 @@ import type { Booking, BookingPerson, Category, CountryMark, Expense, MarkKind, 
 import { nameOf } from "@/lib/split";
 import BudgetPanel, { BudgetChip } from "./BudgetPanel";
 import CalendarFeed from "./CalendarFeed";
+import GmailSync, { useSyncKey } from "./GmailSync";
 import { catchUpMyCalendar, CONNECT_OUTCOME, syncGoogleCalendar } from "./gcalClient";
 import GoogleCalendar from "./GoogleCalendar";
 import Bookings, { type CategoryFilter, type StatusFilter } from "./Bookings";
@@ -46,6 +47,7 @@ type View =
   | { kind: "country"; code: string }
   | { kind: "new-plan" }
   | { kind: "import" }
+  | { kind: "gmail-sync" }
   | { kind: "expense"; id: string }
   | { kind: "expense-form"; expense?: Partial<Expense> }
   | null;
@@ -242,6 +244,7 @@ function PlanView({
   const [view, setView] = useState<View>(null);
   const [saving, setSaving] = useState(false);
   const { toast, node: toastNode } = useToast();
+  const syncKey = useSyncKey(sb, planId, email);
   const { data: friends, load: loadFriends } = useFriends(sb, email.toLowerCase());
 
   // Group plans to pull trips from — only onto a personal plan, never from a group plan into another.
@@ -650,7 +653,26 @@ function PlanView({
 
   // ---------- Gmail sync status (shown in the profile sheet) ----------
   let syncLine: React.ReactNode = null;
-  if (sync?.last_run) {
+  // Anyone who can edit can run their own from their own Claude account (0019).
+  const syncSetup = canEdit && syncKey.on && (
+    <button className="btn small" onClick={() => setView({ kind: "gmail-sync" })}>
+      {syncKey.key ? "Your sync settings" : sync?.last_run ? "Sync your Gmail too" : "Set up Gmail sync"}
+    </button>
+  );
+  if (!sync?.last_run) {
+    if (syncSetup)
+      syncLine = (
+        <>
+          <div className="section-t">Gmail sync</div>
+          <p className="empty" style={{ padding: 0 }}>
+            {syncKey.key
+              ? "You have a key, but no sync has run yet."
+              : "Have Claude check your Gmail every day and add your bookings here."}
+          </p>
+          <div className="row-actions">{syncSetup}</div>
+        </>
+      );
+  } else {
     const t = new Date(sync.last_run);
     const isStale = Date.now() - t.getTime() > 3 * 864e5;
     const cls = sync.last_error ? "bad" : isStale || sync.review > 0 ? "warn" : "";
@@ -667,6 +689,7 @@ function PlanView({
           </span>
           <span className="empty" style={{ padding: 0 }}>{title}</span>
         </div>
+        {syncSetup && <div className="row-actions">{syncSetup}</div>}
       </>
     );
   }
@@ -893,6 +916,12 @@ function PlanView({
           <FriendsSettings sb={sb} me={me} data={friends} online={online} reload={loadFriends} toast={toast} />
         </Sheet>
       );
+  } else if (view?.kind === "gmail-sync") {
+    sheet = (
+      <Sheet title="Gmail sync" onClose={() => setView({ kind: "people" })}>
+        <GmailSync sb={sb} planId={planId} planName={plan?.name ?? "this trip"} current={syncKey.key} reload={syncKey.load} toast={toast} />
+      </Sheet>
+    );
   } else if (view?.kind === "expense") {
     const expense = social.expenses.find((x) => x.id === view.id);
     if (expense)

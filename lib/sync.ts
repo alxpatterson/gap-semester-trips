@@ -142,6 +142,22 @@ export function rowsOf(value: unknown, field: string): Record<string, unknown>[]
 /** A trip in a group plan (0010) the sync's owner can edit — somewhere a new booking may be filed. */
 export type SharedTrip = { plan_id: string; id: string; start_date: string | null; end_date: string | null };
 
+/**
+ * Which plans a sync may look in and write to, beyond the one it is for: plans its people own, and
+ * trips shared with friends (0010) they can edit. Never someone else's own plan, even as an editor
+ * there: two people on one booking hold the same confirmation code, so the same id, and one's sync
+ * would otherwise change the other's row instead of adding its own.
+ */
+export function syncReach(
+  planId: string,
+  memberships: { plan_id: string; role: string }[],
+  groupIds: Set<string>,
+): { mine: string[]; groups: string[] } {
+  const groups = [...new Set(memberships.filter((m) => m.role !== "viewer" && groupIds.has(m.plan_id)).map((m) => m.plan_id))];
+  const owned = memberships.filter((m) => m.role === "owner").map((m) => m.plan_id);
+  return { mine: [...new Set([planId, ...owned, ...groups])], groups };
+}
+
 const JOURNEYS: BookingType[] = ["flight", "train", "bus", "car", "boat"];
 
 /**

@@ -37,7 +37,8 @@ import {
   tripBookingOrder,
   returnTitle,
 } from "./logic";
-import { normalizeBooking, processedIds, rowsOf, sharedTripFor, SyncError, updatableFields, type SharedTrip } from "./sync";
+import { normalizeBooking, normalizeTrip, processedIds, rowsOf, sharedTripFor, SyncError, syncReach, updatableFields, type SharedTrip } from "./sync";
+import { EXAMPLE_BOOKING, EXAMPLE_TRIP, syncPrompt } from "./gmail-sync";
 import type { Task } from "./types";
 import type { Booking, Trip } from "./types";
 
@@ -235,6 +236,33 @@ describe("canEditPlan", () => {
   });
   it("blocks editing when the role isn't known yet", () => {
     expect(canEditPlan(null, true, false)).toBe(false);
+  });
+});
+
+describe("whose plans a sync reaches", () => {
+  const groups = new Set(["shared", "watching"]);
+  it("covers plans you own and shared trips you can edit", () => {
+    const r = syncReach("mine", [{ plan_id: "mine", role: "owner" }, { plan_id: "second", role: "owner" }, { plan_id: "shared", role: "editor" }], groups);
+    expect(r).toEqual({ mine: ["mine", "second", "shared"], groups: ["shared"] });
+  });
+  it("leaves out other people's own plans, and anything you can only look at", () => {
+    const r = syncReach("mine", [{ plan_id: "mine", role: "owner" }, { plan_id: "theirs", role: "editor" }, { plan_id: "watching", role: "viewer" }], groups);
+    expect(r).toEqual({ mine: ["mine"], groups: [] });
+  });
+  it("always includes the plan it is for", () => {
+    expect(syncReach("theirs", [{ plan_id: "theirs", role: "editor" }], groups).mine).toEqual(["theirs"]);
+  });
+});
+
+describe("setting up a Gmail sync", () => {
+  it("shows Claude an example the app accepts as it stands", () => {
+    expect(normalizeBooking(EXAMPLE_BOOKING, "p")).toMatchObject(EXAMPLE_BOOKING);
+    expect(normalizeTrip(EXAMPLE_TRIP, "p")).toMatchObject(EXAMPLE_TRIP);
+  });
+  it("names the site and the trip", () => {
+    const text = syncPrompt({ origin: "https://trips.example", planName: "Summer" });
+    expect(text).toContain("https://trips.example/api/sync");
+    expect(text).toContain('"Summer"');
   });
 });
 

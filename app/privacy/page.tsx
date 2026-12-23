@@ -22,6 +22,11 @@ export default function Privacy() {
           <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the
           Limited Use requirements.
         </p>
+        <p>
+          If you set up the Gmail sync, your own Claude account reads your email and sends the app the bookings it finds: names, dates, prices,
+          confirmation codes, links and short notes, and the ids of the messages it has checked. The app never receives your emails or
+          access to your Gmail. You can turn it off in the app at any time.
+        </p>
         <h2>What you add</h2>
         <p>
           The app keeps what you and the people on your trips enter: trips, bookings, costs, notes, to-dos, countries, and the name, payment
