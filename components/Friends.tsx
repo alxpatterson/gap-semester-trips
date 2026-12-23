@@ -10,7 +10,7 @@ import { DeleteButton, Face } from "./ui";
 /**
  * The Friends tab: people you've added by username or email, where each is today, in a list and on a
  * map, and how many countries they've been to. Both sides have to agree first, and each chooses what
- * the other sees. Nothing here depends on the open trip.
+ * the other sees, behind the gear in the top corner. Nothing here depends on the open trip.
  */
 
 const KEY = "gst:friends";
@@ -59,17 +59,17 @@ export function useFriends(sb: SupabaseClient, me: string) {
 
 export default function Friends({
   sb,
-  me,
   data,
   online,
   reload,
+  onSettings,
   toast,
 }: {
   sb: SupabaseClient;
-  me: string;
   data: FriendsReply;
   online: boolean;
   reload: () => Promise<void>;
+  onSettings: () => void;
   toast: (m: string) => void;
 }) {
   const [who, setWho] = useState("");
@@ -97,7 +97,12 @@ export default function Friends({
   return (
     <div className="friends">
       <section className="panel">
-        <h2>Friends</h2>
+        <div className="friends-head">
+          <h2>Friends</h2>
+          <button className="btn icon ghost" aria-label="Friends settings" title="Friends settings" onClick={onSettings}>
+            <GearIcon />
+          </button>
+        </div>
         <form
           className="friend-add"
           onSubmit={async (e) => {
@@ -201,11 +206,40 @@ export default function Friends({
             : "Nobody is on a trip today, or sharing where they are."}
         </p>
       </section>
-
-      {data.sharing && <SharingChoices sb={sb} me={me} sharing={data.sharing} seenAs={whereLine(data.me)} off={off} reload={reload} toast={toast} />}
-
-      <Username sb={sb} me={me} username={data.username} off={off} reload={reload} toast={toast} />
     </div>
+  );
+}
+
+/** What the gear opens: what friends see of you, and the username they add you by. */
+export function FriendsSettings({
+  sb,
+  me,
+  data,
+  online,
+  reload,
+  toast,
+}: {
+  sb: SupabaseClient;
+  me: string;
+  data: FriendsReply;
+  online: boolean;
+  reload: () => Promise<void>;
+  toast: (m: string) => void;
+}) {
+  return (
+    <>
+      {data.sharing && <SharingChoices sb={sb} me={me} sharing={data.sharing} seenAs={whereLine(data.me)} off={!online} reload={reload} toast={toast} />}
+      <Username sb={sb} me={me} username={data.username} off={!online} reload={reload} toast={toast} />
+    </>
+  );
+}
+
+function GearIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="3" />
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.28-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.28l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+    </svg>
   );
 }
 
@@ -256,8 +290,8 @@ function SharingChoices({
   const [saving, setSaving] = useState<Partial<Sharing> | null>(null);
   const now = { ...sharing, ...saving };
   return (
-    <section className="panel">
-      <h2>What friends see</h2>
+    <section className="friends-set">
+      <h3>What friends see</h3>
       <ul className="share-list">
         {CHOICES.map(({ key, column, label, hint }) => {
           const moot = key === "city" && !now.country;
@@ -310,8 +344,8 @@ function Username({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   return (
-    <section className="panel">
-      <h2>Your username</h2>
+    <section className="friends-set">
+      <h3>Your username</h3>
       {username && !editing ? (
         <div className="friend-row">
           <span className="friend-label">@{username}</span>

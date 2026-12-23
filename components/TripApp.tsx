@@ -16,7 +16,7 @@ import Tasks from "./Tasks";
 import { CalendarPanel, HomeWeek, TripRail } from "./Calendar";
 import { BookingDetail, BookingRows, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
-import Friends, { useFriends } from "./Friends";
+import Friends, { FriendsSettings, useFriends } from "./Friends";
 import ImportPlan from "./ImportPlan";
 import InstallHint from "./InstallHint";
 import { widenedRange, type Imported } from "@/lib/import";
@@ -41,6 +41,7 @@ type View =
   | { kind: "trip-form"; trip?: Partial<Trip> }
   | { kind: "booking-form"; booking?: Partial<Booking>; back?: string }
   | { kind: "people" }
+  | { kind: "friends-settings" }
   | { kind: "day-pick"; start: string; end: string }
   | { kind: "country"; code: string }
   | { kind: "new-plan" }
@@ -885,6 +886,13 @@ function PlanView({
         <People sb={sb} planId={planId} email={email} role={role} profiles={social.profiles} toast={toast} />
       </Sheet>
     );
+  } else if (view?.kind === "friends-settings") {
+    if (friends)
+      sheet = (
+        <Sheet title="Friends settings" onClose={() => setView(null)}>
+          <FriendsSettings sb={sb} me={me} data={friends} online={online} reload={loadFriends} toast={toast} />
+        </Sheet>
+      );
   } else if (view?.kind === "expense") {
     const expense = social.expenses.find((x) => x.id === view.id);
     if (expense)
@@ -974,7 +982,7 @@ function PlanView({
       )}
 
       {tab === "friends" && friends ? (
-        <Friends sb={sb} me={me} data={friends} online={online} reload={loadFriends} toast={toast} />
+        <Friends sb={sb} data={friends} online={online} reload={loadFriends} onSettings={() => setView({ kind: "friends-settings" })} toast={toast} />
       ) : tab === "map" ? (
         <MapTab
           visits={map.visits}

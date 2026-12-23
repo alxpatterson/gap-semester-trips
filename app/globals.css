@@ -855,6 +855,11 @@ span.avatar:hover { opacity: 1; }
 .friends h2 { font-family: var(--display); font-weight: 700; font-size: 20px; letter-spacing: -.02em; margin: 0; }
 .friends h3 { font-size: 13.5px; font-weight: 700; margin: 8px 0 0; }
 .friends .empty { padding: 6px 0; margin: 0; }
+.friends-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.friends-head .btn { flex: none; width: 44px; height: 44px; padding: 0; margin: -10px -12px -10px 0; }
+.friends-set { display: flex; flex-direction: column; gap: 10px; }
+.friends-set + .friends-set { border-top: 1px solid var(--line); padding-top: 16px; }
+.friends-set h3 { font-size: 16px; font-weight: 700; margin: 0; }
 .friend-add { display: flex; flex-wrap: wrap; gap: 8px; }
 .friend-add input { flex: 1 1 180px; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--ink); padding: 8px 10px; font-size: 16px; }
 .friend-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
