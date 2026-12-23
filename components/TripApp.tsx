@@ -480,10 +480,14 @@ function PlanView({
     return true;
   };
 
-  const saveBooking = async (data: BookingInput, id?: string, back?: string) => {
+  /** `ret` is the way back of a round trip: a second booking, added in the same insert so it's both or neither. */
+  const saveBooking = async (data: BookingInput, id?: string, back?: string, ret?: BookingInput) => {
     const done = await run(
-      () => (id ? sb.from("bookings").update(data).eq("plan_id", planId).eq("id", id) : sb.from("bookings").insert({ ...data, plan_id: planId, id: crypto.randomUUID() })),
-      id ? "Booking saved" : "Booking added",
+      () =>
+        id
+          ? sb.from("bookings").update(data).eq("plan_id", planId).eq("id", id)
+          : sb.from("bookings").insert((ret ? [data, ret] : [data]).map((b) => ({ ...b, plan_id: planId, id: crypto.randomUUID() }))),
+      id ? "Booking saved" : ret ? "Both ways added" : "Booking added",
     );
     if (done) pushCalendar();
     if (done) setView(id ? { kind: "booking", id, back } : back ? { kind: "trip", id: back } : null);
@@ -822,7 +826,7 @@ function PlanView({
           booking={view.booking}
           trips={trips}
           saving={saving}
-          onSave={(d) => saveBooking(d, view.booking?.id, view.back)}
+          onSave={(d, ret) => saveBooking(d, view.booking?.id, view.back, ret)}
           onCancel={() => setView(view.booking?.id ? { kind: "booking", id: view.booking.id, back: view.back } : view.back ? { kind: "trip", id: view.back } : null)}
         />
       </Sheet>

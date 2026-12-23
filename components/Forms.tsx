@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BOOKING_TYPES, JOURNEY_TYPES, KINDS } from "@/lib/logic";
+import { BOOKING_TYPES, JOURNEY_TYPES, KINDS, returnTitle, tripEnd } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
 
 export type TripInput = Pick<Trip, "title" | "kind" | "status" | "start_date" | "end_date" | "place" | "schengen" | "notes">;
@@ -124,13 +124,23 @@ export function BookingForm({
   booking?: Partial<Booking>;
   trips: Trip[];
   saving: boolean;
-  onSave: (b: BookingInput) => void;
+  /** A round trip gives the way back as well, as a booking of its own. */
+  onSave: (b: BookingInput, back?: BookingInput) => void;
   onCancel: () => void;
 }) {
   const [error, setError] = useState("");
   // A journey's dates mean something different from a stay's, so the labels follow the type.
   const [type, setType] = useState<Booking["type"]>(booking?.type ?? "flight");
   const journey = JOURNEY_TYPES.includes(type);
+  // Only when adding: once saved, each way is its own booking with its own times.
+  const [roundTrip, setRoundTrip] = useState(false);
+  const both = roundTrip && journey && !booking?.id;
+  const [title, setTitle] = useState(booking?.title ?? "");
+  const [tripId, setTripId] = useState(booking?.trip_id ?? "");
+  const [backDate, setBackDate] = useState<string | null>(null);
+  // Until a day is picked, the way back is the trip's last day. The base's end says nothing about it.
+  const trip = trips.find((t) => t.id === tripId);
+  const backOn = backDate ?? (trip && trip.kind !== "base" ? tripEnd(trip) ?? "" : "");
   const sortedTrips = [...trips].sort((a, b) => (a.start_date || "9").localeCompare(b.start_date || "9"));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -154,14 +164,30 @@ export function BookingForm({
     };
     if (data.date && data.end_date && data.end_date < data.date)
       return setError(journey ? "The arrival date is before the departure." : "Check-out is before the date.");
+    if (!both) {
+      setError("");
+      return onSave(data);
+    }
+    // The fare goes on the way out only, so the budget counts it once.
+    const back: BookingInput = {
+      ...data,
+      title: s("back_title").trim() || returnTitle(data.title).slice(0, 100),
+      date: orNull(backOn),
+      end_date: orNull(s("back_end_date")),
+      time: s("back_time"),
+      arrive_time: s("back_arrive_time"),
+      cost: 0,
+    };
+    if (back.date && data.date && back.date < (data.end_date ?? data.date)) return setError("The return is before the way out.");
+    if (back.date && back.end_date && back.end_date < back.date) return setError("The return's arrival date is before its departure.");
     setError("");
-    onSave(data);
+    onSave(data, back);
   };
   return (
     <form className="f" onSubmit={submit}>
       <label>
         What
-        <input id="bf-title" name="title" required maxLength={100} defaultValue={booking?.title ?? ""} placeholder="Florence → Rome, Frecciarossa" />
+        <input id="bf-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Florence → Rome, Frecciarossa" />
       </label>
       <div className="two">
         <label>
@@ -183,13 +209,19 @@ export function BookingForm({
       </div>
       <label>
         Trip
-        <select id="bf-trip" name="trip_id" defaultValue={booking?.trip_id ?? ""}>
+        <select id="bf-trip" name="trip_id" value={tripId} onChange={(e) => setTripId(e.target.value)}>
           <option value="">No trip</option>
           {sortedTrips.map((t) => (
             <option key={t.id} value={t.id}>{t.title}</option>
           ))}
         </select>
       </label>
+      {journey && !booking?.id && (
+        <label className="check">
+          <input id="bf-round" type="checkbox" checked={roundTrip} onChange={(e) => setRoundTrip(e.target.checked)} />
+          Round trip
+        </label>
+      )}
       <div className="two">
         <label>
           {journey ? "Departs" : type === "stay" ? "Check-in" : "Date"}
@@ -217,13 +249,44 @@ export function BookingForm({
           <input id="bf-end" type="date" name="end_date" defaultValue={booking?.end_date ?? ""} />
         </label>
       )}
+      {both && (
+        <>
+          <div className="section-t">Return</div>
+          <label>
+            What
+            <input id="bf-back-title" name="back_title" maxLength={100} placeholder={returnTitle(title) || "Rome → Florence, Frecciarossa"} />
+          </label>
+          <div className="two">
+            <label>
+              Departs
+              <input id="bf-back-date" type="date" value={backOn} onChange={(e) => setBackDate(e.target.value)} />
+            </label>
+            <label>
+              Departure time
+              <input id="bf-back-time" type="time" name="back_time" />
+            </label>
+          </div>
+          <div className="two">
+            <label>
+              Arrives
+              <input id="bf-back-arrive" type="time" name="back_arrive_time" />
+            </label>
+            <label>
+              Lands next day?
+              <input id="bf-back-end" type="date" name="back_end_date" />
+            </label>
+          </div>
+          <div className="section-t">Both ways</div>
+          <p className="fine">Saved as two bookings, one each way. The cost goes on the first, so it&apos;s counted once.</p>
+        </>
+      )}
       <div className="two">
         <label>
           Provider
           <input id="bf-provider" name="provider" maxLength={60} defaultValue={booking?.provider ?? ""} placeholder="Trenitalia" />
         </label>
         <label>
-          Your cost (USD)
+          {both ? "Your total cost (USD)" : "Your cost (USD)"}
           <input id="bf-cost" type="number" min={0} step="0.01" inputMode="decimal" name="cost" defaultValue={booking?.cost ? String(booking.cost) : ""} />
         </label>
       </div>
@@ -246,7 +309,7 @@ export function BookingForm({
       {error && <p className="empty" style={{ color: "var(--bad)", padding: 0 }}>{error}</p>}
       <div className="row-actions">
         <button className="btn primary" type="submit" disabled={saving}>
-          {saving ? "Saving…" : "Save booking"}
+          {saving ? "Saving…" : both ? "Save both" : "Save booking"}
         </button>
         <button className="btn" type="button" onClick={onCancel}>
           Cancel

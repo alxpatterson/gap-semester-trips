@@ -22,6 +22,27 @@ export const BOOKING_TYPES: Record<BookingType, string> = {
 /** The types that go somewhere: they get an arrival time and count as a journey. */
 export const JOURNEY_TYPES: BookingType[] = ["flight", "train", "bus", "car", "boat"];
 
+/**
+ * What to call the way back: "Florence → Rome, Frecciarossa" gives "Rome → Florence, Frecciarossa".
+ * Flight numbers are dropped, since the return has its own. A title with no two ends to swap just
+ * gets "(return)".
+ */
+export function returnTitle(title: string): string {
+  const t = title.trim();
+  if (!t) return "";
+  const plain = `${t} (return)`;
+  const code = /\b(?:[A-Z]{2}|[A-Z]\d|\d[A-Z]) ?\d{1,4}\b/;
+  const ends = t.split(/\s*(?:→|->|–>)\s*|\s+to\s+/i);
+  if (ends.length !== 2) return plain;
+  const from = ends[0].replace(new RegExp(`^${code.source}[\\s:,–-]*`), "").replace(/^(?:flight|train|bus|car|drive|boat|ferry)\b[\s:]*(?:from\s+)?/i, "").trim();
+  // "Paris, France → London, UK" has commas that belong to the places, so nothing is cut off there.
+  const cut = from.includes(",") ? -1 : ends[1].search(/\s*[,(]|\s+[–-]\s/);
+  const to = (cut < 0 ? ends[1] : ends[1].slice(0, cut)).trim();
+  const rest = cut < 0 ? "" : ends[1].slice(cut);
+  if (!from || !to) return plain;
+  return `${to} → ${from}${code.test(rest) ? "" : rest}`;
+}
+
 /** The three booking columns of the Home sheet, in the order the planning spreadsheet used. */
 export type SheetColumn = "transport" | "stay" | "food";
 export const SHEET_COLUMNS: Record<SheetColumn, { label: string; types: BookingType[] }> = {

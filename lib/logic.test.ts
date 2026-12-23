@@ -35,6 +35,7 @@ import {
   viewTitle,
   tripBookingGroups,
   tripBookingOrder,
+  returnTitle,
 } from "./logic";
 import { normalizeBooking, processedIds, rowsOf, sharedTripFor, SyncError, updatableFields, type SharedTrip } from "./sync";
 import type { Task } from "./types";
@@ -580,4 +581,20 @@ describe("tripBookingGroups", () => {
     ]);
     expect(tripBookingGroups([])).toEqual([]);
   });
+});
+
+describe("returnTitle", () => {
+  it.each([
+    ["Florence → Rome, Frecciarossa", "Rome → Florence, Frecciarossa"],
+    ["FLR -> LHR", "LHR → FLR"],
+    ["Florence to Paris", "Paris → Florence"],
+    ["Paris, France → London, UK", "London, UK → Paris, France"],
+    ["Flight from Florence to Paris", "Paris → Florence"],
+    ["BA 2601 FLR → LGW", "LGW → FLR"],
+    ["FLR → LGW (BA 2601)", "LGW → FLR"],
+    ["Flight to Rome", "Flight to Rome (return)"],
+    ["Ryanair", "Ryanair (return)"],
+    ["Florence → Rome → Naples", "Florence → Rome → Naples (return)"],
+    ["  ", ""],
+  ])("%s", (out, back) => expect(returnTitle(out)).toBe(back));
 });
