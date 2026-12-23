@@ -16,6 +16,7 @@
   /* Calendar events: black text in both modes, so in the dark the boxes are solid pastel rather than a wash.
      --ev-plain is for event text with no box behind it. */
   --ev-ink: #000; --ev-plain: #000; --ev-fill: 42%; --ev-hover: 58%; --ev-gap: 0%;
+  --tab-fill: 32%;       /* the folder tabs: a paler wash than the events, with --ev-plain text */
   --tint: 42%;           /* how much hue goes into a translucent wash */
   /* One tight radius scale: marks, then controls, then the panels that hold them. Nothing is a capsule. */
   --r-sm: 4px; --r-md: 10px; --r-lg: 16px;
@@ -38,7 +39,7 @@
     --map-idea: color-mix(in srgb, var(--k-weekend) 40%, var(--map-land));
     --link: #9FD9BE;
     --alert: #E79A93;
-    --tint: 24%;
+    --tint: 24%; --tab-fill: 26%;
     --ev-plain: var(--ink); --ev-fill: 100%; --ev-hover: 84%; --ev-gap: 65%;
     --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 26px -14px rgba(0, 0, 0, .60);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
@@ -189,11 +190,12 @@ a { color: var(--link); }
 .wdow b { font-family: var(--display); font-size: 22px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .wdow.today b { background: var(--accent); color: var(--accent-ink); border-radius: var(--r-sm); padding: 0 6px; }
 .wdow.today span { color: var(--link); }
-/* The tabs are solid pastel in both modes, where a stay is a wash: a place is a different thing from a bed. */
+/* The tabs are a pale wash: their shape and place above the dates tell them from a stay, not strong colour. */
 .wplace { display: flex; gap: 2px; align-items: flex-end; min-width: 0; padding-top: 2px; }
-.wplace .bar, .dtabs .atrip { background: var(--kc); }
-.wplace .bar.idea, .dtabs .atrip.idea { background: repeating-linear-gradient(135deg, var(--kc) 0 7px, color-mix(in srgb, var(--kc) var(--ev-gap), transparent) 7px 12px); }
-.wplace .bar { flex: 1 1 0; min-width: 0; height: 34px; line-height: 34px; padding: 0 10px; border-radius: 0; font-size: 14px; font-weight: 700; }
+.wplace .bar, .dtabs .atrip { background: color-mix(in srgb, var(--kc) var(--tab-fill), transparent); color: var(--ev-plain); }
+.dtabs .atrip .d { color: var(--ev-plain); }
+.wplace .bar.idea, .dtabs .atrip.idea { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--kc) var(--tab-fill), transparent) 0 7px, transparent 7px 12px); }
+.wplace .bar { flex: 1 1 0; min-width: 0; height: 34px; line-height: 34px; padding: 0 10px; border-radius: 0; font-size: 14px; font-weight: 600; }
 .wplace .bar:hover, .dtabs .atrip:hover { filter: brightness(.96); }
 .wplace .bar.s { margin-left: 1px; border-top-left-radius: var(--r-md); }
 .wplace .bar.e { margin-right: 1px; border-top-right-radius: var(--r-md); }
