@@ -1,7 +1,7 @@
 // Service worker: makes the app open offline (on a plane, or abroad without data).
 // Pages: network first, fall back to the cached copy. Static files: cache first, refresh in the background.
 // Trip and booking data is cached by the app itself (localStorage), not here.
-const VERSION = "v6";
+const VERSION = "v7";
 const SHELL = `shell-${VERSION}`;
 const STATIC = `static-${VERSION}`;
 

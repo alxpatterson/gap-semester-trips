@@ -10,10 +10,10 @@
   /* An idea is a faint wash of the weekend orange over bare land: there, but not yet a plan. */
   --map-idea: color-mix(in srgb, var(--k-weekend) 55%, var(--map-land));
   --band-mix: 62%;
-  --tint-ink: #2B241F;   /* text on a solid pastel, dark in both modes */
+  --tint-ink: #2B241F;   /* text on a solid pastel */
   --link: #2F6B55;       /* the accent where it has to read as text */
   --alert: #B5564E;      /* over budget, delete — soft but readable */
-  /* Calendar events: black text in both modes, so in the dark the boxes are solid pastel rather than a wash.
+  /* Calendar events: black text on a wash of the hue.
      --ev-plain is for event text with no box behind it. */
   --ev-ink: #000; --ev-plain: #000; --ev-fill: 42%; --ev-hover: 58%; --ev-gap: 0%;
   --ev-time: color-mix(in srgb, var(--ev-ink) 66%, transparent); /* an event's time, quieter than its title */
@@ -29,26 +29,7 @@
   --display: "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
   --body: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #17140F; --surface: #221E18; --ink: #F0EBE4; --muted: #A99F96; --line: #332D26; --soft: #2A241D;
-    --accent: #9FD9BE; --accent-ink: #15332A;
-    --k-base: #9FD9BE; --k-weekend: #EDC79A; --k-travel: #A8C3E8; --k-other: #CFC7BF; --k-event: #D4BCE6;
-    --band-mix: 34%; /* the Days view's trip colour, weaker on a dark ground so --ink stays readable */
-    --good: #9FD9BE; --warn: #EDC79A; --bad: #F0B0A9;
-    --map-sea: #141A20; --map-land: #35302A;
-    --map-idea: color-mix(in srgb, var(--k-weekend) 40%, var(--map-land));
-    --link: #9FD9BE;
-    --alert: #E79A93;
-    --stay-0: #9FD9BE; --stay-1: #C2D893; --stay-2: #93D0D8; --stay-3: #8FC694; --stay-4: #CAD8BB;
-    --tint: 24%; --tab-fill: 26%;
-    --ev-plain: var(--ink); --ev-fill: 100%; --ev-hover: 84%; --ev-gap: 65%;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 26px -14px rgba(0, 0, 0, .60);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
-    color-scheme: dark;
-  }
+  color-scheme: only light; /* there is no dark mode, and this stops a browser making its own */
 }
 
 * { box-sizing: border-box; }
