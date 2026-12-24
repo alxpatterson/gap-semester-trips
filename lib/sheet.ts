@@ -124,6 +124,13 @@ export function sheetCsv(input: {
  * in BOOKINGS_HEADER's columns (E Type, D Status in the CSV; F and E in the sheet), and finds the
  * header row by BOOKINGS_HEADER[0], so change these together with the sheet.
  */
+export type HiddenBooking = { trip_id: string | null; booking_id: string | null };
+
+/** The bookings nobody on the plan is kept from seeing (0022): a hidden trip takes all of its bookings. */
+export function withoutHidden(bookings: Booking[], hidden: HiddenBooking[]): Booking[] {
+  return bookings.filter((b) => !hidden.some((h) => (h.booking_id ? h.booking_id === b.id : !!h.trip_id && h.trip_id === b.trip_id)));
+}
+
 export const BOOKINGS_HEADER = [
   "Booking", "Dates", "Time", "Status", "Type", "Trip", "Provider", "Notes", "Cost", "Arrives", "Confirmation",
   "Link", "Added from",

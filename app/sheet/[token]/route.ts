@@ -8,10 +8,11 @@
  * `?view=days` gives the same plan one day per row instead, and `?view=bookings` the bookings alone,
  * each for a tab of its own.
  *
- * Read-only, service key, one plan — exactly what /calendar/<token>.ics can already see, plus to-dos.
+ * Read-only, service key, one plan — what /calendar/<token>.ics can already see, plus to-dos, less any
+ * booking hidden from a member (0022): the sheet is shared, and nothing says which of them is looking.
  */
 import { createClient } from "@supabase/supabase-js";
-import { bookingsCsv, daysCsv, sheetCsv } from "@/lib/sheet";
+import { bookingsCsv, daysCsv, sheetCsv, withoutHidden, type HiddenBooking } from "@/lib/sheet";
 import type { Booking, Task, Trip } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -34,17 +35,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
   if (plan.error) return text("Couldn't read the trip", 500);
   if (!plan.data) return text("Not found", 404);
 
-  const [trips, bookings, tasks] = await Promise.all([
+  const [trips, bookings, tasks, hidden] = await Promise.all([
     sb.from("trips").select("*").eq("plan_id", plan.data.id),
     sb.from("bookings").select("*").eq("plan_id", plan.data.id),
     sb.from("tasks").select("*").eq("plan_id", plan.data.id),
+    sb.from("hidden_bookings").select("trip_id,booking_id").eq("plan_id", plan.data.id),
   ]);
-  if (trips.error || bookings.error) return text("Couldn't read the trip", 500);
+  // Not knowing what is hidden is a reason to show nothing, not everything.
+  if (trips.error || bookings.error || hidden.error) return text("Couldn't read the trip", 500);
 
   const p = plan.data as { name: string; start_date?: string | null; end_date?: string | null };
   const updatedAt = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
   const view = new URL(req.url).searchParams.get("view");
-  const rows = { planName: p.name, trips: (trips.data ?? []) as Trip[], bookings: (bookings.data ?? []) as Booking[], updatedAt };
+  const rows = { planName: p.name, trips: (trips.data ?? []) as Trip[], bookings: withoutHidden((bookings.data ?? []) as Booking[], (hidden.data ?? []) as HiddenBooking[]), updatedAt };
   const body =
     view === "days"
       ? daysCsv({ ...rows, plan: p })

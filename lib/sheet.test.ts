@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOOKINGS_HEADER, bookingsCsv, csvCell, dateRange, daysCsv, sheetCsv } from "./sheet";
+import { BOOKINGS_HEADER, bookingsCsv, csvCell, dateRange, daysCsv, sheetCsv, withoutHidden } from "./sheet";
 import type { Booking, Task, Trip } from "./types";
 
 const trip = (over: Partial<Trip>): Trip => ({
@@ -30,6 +30,18 @@ describe("csvCell", () => {
     expect(csvCell(-12.5)).toBe("-12.5");
     expect(csvCell(true)).toBe("Yes");
     expect(csvCell(null)).toBe("");
+  });
+});
+
+describe("withoutHidden", () => {
+  const all = [booking({}), booking({ id: "b2", trip_id: "t2" }), booking({ id: "b3", trip_id: null })];
+  const left = (h: Parameters<typeof withoutHidden>[1]) => withoutHidden(all, h).map((b) => b.id);
+  it("drops a hidden trip's bookings, and a booking hidden by itself", () => {
+    expect(left([{ trip_id: "t1", booking_id: null }])).toEqual(["b2", "b3"]);
+    expect(left([{ trip_id: null, booking_id: "b2" }])).toEqual(["b1", "b3"]);
+  });
+  it("leaves everything when nothing is hidden", () => {
+    expect(left([])).toEqual(["b1", "b2", "b3"]);
   });
 });
 
