@@ -1,7 +1,7 @@
 export type MemberRole = "owner" | "editor" | "viewer";
 export type TripKind = "base" | "weekend" | "travel" | "other";
 export type TripStatus = "idea" | "planned" | "booked";
-export type BookingType = "stay" | "flight" | "train" | "bus" | "car" | "boat" | "food" | "activity" | "other";
+export type BookingType = "stay" | "flight" | "train" | "bus" | "car" | "boat" | "food" | "bar" | "activity" | "other";
 export type BookingStatus = "todo" | "booked" | "walkin" | "review"; // walkin: 0020
 export type Category = "stays" | "transport" | "food" | "events" | "other";
 

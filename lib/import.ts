@@ -28,6 +28,7 @@ const TYPES: Record<string, BookingType> = {
   flight: "flight", plane: "flight", train: "train", rail: "train", bus: "bus", coach: "bus",
   car: "car", "rental car": "car", "car rental": "car", drive: "car", boat: "boat", ferry: "boat", cruise: "boat",
   food: "food", restaurant: "food", dinner: "food", lunch: "food", breakfast: "food",
+  bar: "bar", pub: "bar", "pub / bar": "bar", drinks: "bar", brewery: "bar",
   activity: "activity", event: "activity", tour: "activity", sight: "activity", sightseeing: "activity", museum: "activity", other: "other",
 };
 
@@ -271,7 +272,7 @@ ${IMPORT_HEADER.join(",")}
 
 One row for each trip, and one row for each booking or plan within it.
 
-- Type: "trip" for a trip or one stop on a longer trip. Otherwise stay, flight, train, bus, car, boat, food, activity or other. Use "base" only for a place I live for weeks and take other trips from.
+- Type: "trip" for a trip or one stop on a longer trip. Otherwise stay, flight, train, bus, car, boat, food, bar (a pub or bar), activity or other. Use "base" only for a place I live for weeks and take other trips from.
 - Trip: on a booking, the Title of the trip it belongs to, spelled exactly the same. Blank on a trip row.
 - Title: a short name, such as "Rome weekend" or "Flight to Rome". Always filled in.
 - Start date, End date: YYYY-MM-DD, always with the year. For a stay, check-in and check-out. For a journey, the end date only if it arrives on a later day.

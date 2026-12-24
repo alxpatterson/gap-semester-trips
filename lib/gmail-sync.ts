@@ -51,7 +51,7 @@ Rules
 3. Make one row for each booking, and one for each leg of a journey:
 - id: "gm-" and the confirmation code, in lowercase letters and digits only. For several legs add -1, -2. With no code, use the company and date, such as gm-hotelroma-20270514. The same booking must always get the same id.
 - title: such as "Lisbon (LIS) → Rome (FCO), TP 836" or "Dinner: Roscioli". 100 characters at most.
-- type: stay, flight, train, bus, car, boat, food, activity or other.
+- type: stay, flight, train, bus, car, boat, food, bar (a pub or bar), activity or other.
 - status: "booked", or "review" if something important is unclear. Say what in notes.
 - date: YYYY-MM-DD, the local date of departure, check-in or the event.
 - end_date: check-out for a stay, the last day of a longer event, or the landing date if a journey arrives on a later day. Otherwise leave it out.

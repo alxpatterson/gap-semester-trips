@@ -16,6 +16,7 @@ export const BOOKING_TYPES: Record<BookingType, string> = {
   car: "Car",
   boat: "Boat / ferry",
   food: "Food",
+  bar: "Pub / bar",
   activity: "Event",
   other: "Other",
 };
@@ -56,7 +57,7 @@ export type SheetColumn = "transport" | "stay" | "food";
 export const SHEET_COLUMNS: Record<SheetColumn, { label: string; types: BookingType[] }> = {
   transport: { label: "Transportation", types: JOURNEY_TYPES },
   stay: { label: "Accommodation", types: ["stay"] },
-  food: { label: "Food & events", types: ["food", "activity"] },
+  food: { label: "Food & events", types: ["food", "bar", "activity"] },
 };
 
 /**
@@ -68,9 +69,11 @@ export function guessBookingType(column: SheetColumn, text: string): BookingType
   const has = (...w: string[]) => w.some((x) => t.includes(x));
   if (column === "stay") return "stay";
   if (column === "food")
-    return has("dinner", "lunch", "breakfast", "brunch", "restaurant", "trattoria", "osteria", "café", "cafe", "bar ", "food", "tasting", "aperitivo", "pizza")
+    return has("dinner", "lunch", "breakfast", "brunch", "restaurant", "trattoria", "osteria", "café", "cafe", "food", "tasting", "aperitivo", "pizza")
       ? "food"
-      : "activity";
+      : has(" bar ", " bars ", " pub ", " pubs ", " brewery ", " taproom ", " cocktail")
+        ? "bar"
+        : "activity";
   if (has("train", "italo", "trenitalia", "eurostar", "frecciarossa", "rail")) return "train";
   if (has("bus ", "flixbus", "coach")) return "bus";
   if (has("ferry", "boat")) return "boat";
@@ -87,7 +90,7 @@ export const CATEGORIES: [Exclude<Category, "other">, string][] = [
 export function categoryOf(type: BookingType): Category {
   if (type === "stay") return "stays";
   if (JOURNEY_TYPES.includes(type)) return "transport";
-  if (type === "food") return "food";
+  if (type === "food" || type === "bar") return "food";
   if (type === "activity") return "events";
   return "other";
 }
@@ -382,7 +385,7 @@ export function parseTime(time: string): { h: number; m: number } | null {
 }
 
 /** Fallback length for a timed booking with no arrival time — a guess, so keep it modest. */
-export const GUESS_HOURS: Record<BookingType, number> = { flight: 2, train: 2, bus: 2, car: 2, boat: 2, activity: 2, food: 2, stay: 1, other: 1 };
+export const GUESS_HOURS: Record<BookingType, number> = { flight: 2, train: 2, bus: 2, car: 2, boat: 2, activity: 2, food: 2, bar: 2, stay: 1, other: 1 };
 
 /**
  * Where on the day a booking with no readable time is drawn: a word in its time ("morning",
@@ -399,7 +402,7 @@ export function guessStart(b: Pick<Booking, "type" | "time">) {
     [/night|late/, 21],
   ];
   for (const [re, h] of words) if (re.test(t)) return h * 60;
-  const byType: Record<BookingType, number> = { flight: 9, train: 9, bus: 9, car: 9, boat: 9, activity: 10, food: 19, stay: 15, other: 12 };
+  const byType: Record<BookingType, number> = { flight: 9, train: 9, bus: 9, car: 9, boat: 9, activity: 10, food: 19, bar: 20, stay: 15, other: 12 };
   return byType[b.type] * 60;
 }
 
@@ -762,7 +765,7 @@ export function scheduleDays<
       transport: dated.filter((b) => JOURNEY_TYPES.includes(b.type) && b.date === day).sort(byTime),
       stay: dated.filter((b) => b.type === "stay" && (b.end_date && b.end_date > b.date! ? b.date! <= day && day < b.end_date : b.date === day)),
       food: dated
-        .filter((b) => (b.type === "food" || b.type === "activity") && b.date! <= day && (b.end_date || b.date)! >= day)
+        .filter((b) => (b.type === "food" || b.type === "bar" || b.type === "activity") && b.date! <= day && (b.end_date || b.date)! >= day)
         .sort(byTime),
       other: dated.filter((b) => b.type === "other" && b.date === day).sort(byTime),
     });

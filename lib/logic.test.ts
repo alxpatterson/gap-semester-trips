@@ -89,6 +89,9 @@ describe("guessBookingType", () => {
   it("keeps every column to the types it allows", () => {
     expect(guessBookingType("stay", "train station hostel")).toBe("stay");
     expect(guessBookingType("food", "Dinner at Da Enzo")).toBe("food");
+    expect(["Waxy O'Connor's pub", "Rooftop bar"].map((x) => guessBookingType("food", x))).toEqual(["bar", "bar"]);
+    expect(guessBookingType("food", "Dinner at a pub")).toBe("food");
+    expect(guessBookingType("food", "Barcelona walking tour")).toBe("activity");
     expect(guessBookingType("food", "Vatican tour")).toBe("activity");
   });
 });
@@ -136,6 +139,7 @@ describe("budget", () => {
     expect(categoryOf("car")).toBe("transport");
     expect(categoryOf("boat")).toBe("transport");
     expect(categoryOf("food")).toBe("food");
+    expect(categoryOf("bar")).toBe("food");
     expect(categoryOf("activity")).toBe("events");
   });
 
@@ -599,7 +603,7 @@ describe("booking status", () => {
   it("tags only a journey or a stay that isn't booked", () => {
     const tagged = (type: Booking["type"], status: Booking["status"]) => mustBook({ type, status });
     for (const t of ["train", "flight", "bus", "car", "boat", "stay"] as const) expect(tagged(t, "todo")).toBe(true);
-    for (const t of ["food", "activity", "other"] as const) expect(tagged(t, "todo")).toBe(false);
+    for (const t of ["food", "bar", "activity", "other"] as const) expect(tagged(t, "todo")).toBe(false);
     for (const s of ["booked", "walkin", "review"] as const) expect(tagged("train", s)).toBe(false);
   });
   it("says it after the name unless it's booked", () => {

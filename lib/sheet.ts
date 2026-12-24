@@ -41,12 +41,12 @@ const TRIP_STATUS: Record<TripStatus, string> = { idea: "Idea", planned: "Planne
 const BOOKING_STATUS: Record<BookingStatus, string> = { todo: "To book", booked: "Booked", walkin: "Walk-in", review: "Check" };
 const BOOKING_TYPE: Record<BookingType, string> = {
   stay: "Stay", flight: "Flight", train: "Train", bus: "Bus", car: "Car", boat: "Boat",
-  food: "Food", activity: "Activity", other: "Other",
+  food: "Food", bar: "Food", activity: "Activity", other: "Other",
 };
 const SOURCE: Record<string, string> = { gmail: "Gmail", manual: "App", sheet: "Planning sheet" };
 /** Which of a trip's three booking columns a booking goes in; anything else stays in Bookings only. */
 const TRIP_COLUMN: Partial<Record<BookingType, 0 | 1 | 2>> = {
-  flight: 0, train: 0, bus: 0, car: 0, boat: 0, stay: 1, food: 2, activity: 2,
+  flight: 0, train: 0, bus: 0, car: 0, boat: 0, stay: 1, food: 2, bar: 2, activity: 2,
 };
 const label = (map: Record<string, string>, v: string) => map[v] ?? v;
 
@@ -181,7 +181,7 @@ export function daysCsv(input: {
           names(() => true),
           join(d.stay),
           join([...d.food.filter((b) => b.type === "activity"), ...d.other], true),
-          join(d.food.filter((b) => b.type === "food"), true),
+          join(d.food.filter((b) => b.type !== "activity"), true),
           join(d.transport, true),
         ]),
       );
