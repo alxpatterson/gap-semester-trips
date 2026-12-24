@@ -55,6 +55,18 @@ a { color: var(--link); }
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
 
+/* The Calendar tab is exactly as tall as the screen: the panel takes what the header leaves, and the
+   calendar in it sizes its weeks and hours to match. A very short window scrolls rather than squash. */
+.wrap.fit { height: 100vh; height: 100dvh; display: flex; flex-direction: column; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.wrap.fit > * { flex: none; }
+.wrap.fit > .panel.cal { flex: 1 0 460px; height: 0; display: flex; flex-direction: column; }
+.panel.cal.fit > * { flex: none; }
+.panel.cal.fit > .scroller, .panel.cal.fit > .dayv { flex: 1 1 0; min-height: 0; }
+.panel.cal.fit > .scroller { overflow-y: auto; }
+.panel.cal.fit .cell { min-height: 0; overflow: hidden; }
+.panel.cal.fit .cell > * { flex-shrink: 0; }
+.panel.cal.v-day > .legend { display: none; }
+
 /* Header */
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 16px; }
 .brand { margin-right: auto; min-width: 0; }
@@ -63,6 +75,9 @@ a { color: var(--link); }
 .logo .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-weight: 800; font-size: 21px; letter-spacing: -.025em; }
 .logo:hover img { opacity: .88; }
 .brand h1 { font-family: var(--display); font-weight: 800; font-size: 28px; letter-spacing: -.025em; margin: 0; text-wrap: balance; }
+
+/* On a phone the tabs take a row of their own, with everything else beside the name above them. */
+@media (max-width: 560px) { .top { gap: 10px; margin-bottom: 12px; } .top > .brand { flex: 1 1 0; } .top > .tabs { order: 1; flex: 1 0 100%; } .top > .tabs button { flex: 1 1 auto; padding-inline: 8px; } .top > .chips { order: 2; } .top > .chips:empty, .wrap.fit .chips { display: none; } /* the calendar needs the row; the budget is on Bookings */ }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-md); padding: 5px 11px; font-size: 12.5px; white-space: nowrap; }
@@ -207,6 +222,7 @@ a { color: var(--link); }
 .mstay .bed { width: 12px; height: 12px; flex: none; }
 .slbl .bed { width: 13px; height: 13px; flex: none; }
 /* The whole name, unseen, measured to see whether it fits. */
+.slbl .lbl, .mstay .lbl { position: relative; }
 .lbl .ghost { position: absolute; visibility: hidden; white-space: nowrap; pointer-events: none; }
 .slbl .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mstay { position: relative; overflow: hidden; display: flex; align-items: center; gap: 3px; min-width: 0; margin: 0 6px; font-size: 11px; color: var(--ev-plain); }
@@ -227,6 +243,7 @@ a { color: var(--link); }
   .wgrid.mini .wplace .bar { height: 28px; line-height: 28px; font-size: 12px; padding: 0 5px; }
   .wgrid.mini .wplace .bar:not(.cont) .lbl { width: calc((100% + 10px) * var(--run, 1) - 10px); }
 }
+@media (max-width: 680px) { .wgrid.mini .wplace .bar { padding-inline: 4px; } .wgrid.mini .wplace .bar.cont { padding-inline: 0; } .wgrid.mini .wplace .bar:not(.cont) .lbl { width: calc((100% + 8px) * var(--run, 1) - 8px); } }
 .wgrid.mini .slbl { left: 44px; }
 /* Too little room on a phone for a bed and a name: the name wins. */
 @media (max-width: 640px) { .wgrid.mini .srun { padding: 0 4px; } .srun.tight .bed { display: none; } }
@@ -242,6 +259,7 @@ a { color: var(--link); }
 .wbk.tblk.short .n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wbk.tblk.short .n .tm { display: inline; }
 @media (min-width: 640px) {
+  .wplace .bar.cont { padding-inline: 0; }
   .wplace .bar.cont .lbl { visibility: hidden; }
   .wplace .bar:not(.cont) { overflow: visible; }
   .wplace .bar:not(.cont) .lbl { position: relative; z-index: 1; width: calc((100% + 20px) * var(--run, 1) - 20px); }
@@ -724,19 +742,24 @@ span.avatar:hover { opacity: 1; }
 
 /* Day view: hour by hour */
 .dayv { display: flex; flex-direction: column; gap: 12px; }
-.dayv-top { display: flex; flex-direction: column; gap: 8px; }
+.dayv-top { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .dayv-top .anone { margin: 0; }
 /* Where you are, as the same folder tabs the week has; the stays sit under the line. */
 .dtabs { display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid var(--line); }
 .dtabs .atrip { flex: 1 1 0; min-width: 0; border-radius: var(--r-md) var(--r-md) 0 0; }
-.dstay { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; width: 100%; border: 0; border-radius: var(--r-md); padding: 8px 12px 8px 8px; background: color-mix(in srgb, var(--kc) var(--ev-fill), transparent); color: var(--ev-ink); }
+/* Moving between two stays, they sit side by side, the one you leave on the left, to leave the hours more room. */
+.dstays { display: flex; gap: 6px; }
+.dstays > .dstay { flex: 1 1 0; min-width: 0; }
+.dstays.many .ttl, .dstays.many .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 560px) { .dstays.many .tile { display: none; } .dstays.many > .dstay { grid-template-columns: minmax(0, 1fr); padding-left: 10px; } .dtabs .atrip { padding: 6px 10px; } }
+.dstay { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; width: 100%; border: 0; border-radius: var(--r-md); padding: 5px 12px 5px 6px; background: color-mix(in srgb, var(--kc) var(--ev-fill), transparent); color: var(--ev-ink); }
 .dstay:hover { background: color-mix(in srgb, var(--kc) var(--ev-hover), transparent); }
 .dstay.out { opacity: .8; }
-.dstay .tile { --kc: inherit; color: var(--ev-ink); }
+.dstay .tile { width: 36px; height: 36px; border-radius: 9px; --kc: inherit; color: var(--ev-ink); }
 .dstay .n { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .dstay .ttl { font-weight: 700; font-size: 14px; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .dstay .sub { font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--ev-ink); overflow-wrap: anywhere; }
-.hours-scroll { max-height: min(640px, 66vh); overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overscroll-behavior: contain; }
+.hours-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); overscroll-behavior: contain; }
 .hours { position: relative; }
 .hour { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
 .hour:first-child { border-top: 0; }

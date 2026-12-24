@@ -959,7 +959,7 @@ function PlanView({
   }
 
   return (
-    <div className="wrap">
+    <div className={`wrap ${tab === "cal" && calView !== "all" ? "fit" : ""}`}>
       <header className="top">
         <div className="brand">
           <button className="logo" aria-label="Home" title="Home" onClick={() => setTab("home")}>

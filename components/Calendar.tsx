@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent, type RefObject } from "react";
 
 import {
   BOOKING_TYPES,
@@ -174,6 +174,41 @@ function useDayPeek() {
   return { peek, bind };
 }
 
+/**
+ * How tall the space under `inner`'s top edge is inside `box`, so the hours or weeks drawn there can be
+ * sized to fill it exactly. The Calendar tab is as tall as the screen (`.wrap.fit`), so nothing scrolls.
+ */
+function useRoom(box: RefObject<HTMLElement | null>, inner: RefObject<HTMLElement | null>, on = true) {
+  const [room, setRoom] = useState(0);
+  const measure = () => {
+    if (!on || !box.current || !inner.current) return;
+    const b = box.current.getBoundingClientRect();
+    setRoom(Math.max(0, Math.floor(b.bottom - inner.current.getBoundingClientRect().top - box.current.scrollTop) - 1));
+  };
+  // Every render, because a row above (a stay, a trip) can come or go; the same number again changes nothing.
+  useLayoutEffect(measure);
+  useEffect(() => {
+    if (!on || !box.current) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(box.current);
+    return () => ro.disconnect();
+  }, [on]);
+  return room;
+}
+
+/** Too narrow for the full week's columns, so it takes the small ones Home uses rather than scrolling sideways. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia("(max-width: 680px)");
+    const set = () => setNarrow(mq.matches);
+    set();
+    mq.addEventListener("change", set);
+    return () => mq.removeEventListener("change", set);
+  }, []);
+  return narrow;
+}
+
 /** A stay's name in a narrow space: all of it if it fits, else without the "Hôtel" in front, so the part that gets cut isn't the part that matters. */
 function StayName({ title }: { title: string }) {
   const el = useRef<HTMLSpanElement>(null);
@@ -247,7 +282,7 @@ export function CalendarPanel({
   };
   const step = view === "month" || all ? "month" : view === "week" ? "week" : "day";
   return (
-    <div className="panel">
+    <div className={`panel cal ${all ? "" : "fit"} v-${view}`}>
       <div className="monthbar">
         <h2>{all ? fmtRange(range.start, range.end) : viewTitle(view, anchor)}</h2>
         <div className="navs">
@@ -279,7 +314,7 @@ export function CalendarPanel({
           ))}
         </div>
       ) : view === "month" ? (
-        <MonthGrid month={anchor.slice(0, 7)} trips={awayFromBase(trips)} bookings={bookings} today={today} onTrip={onTrip} onOpenDay={openDay} onPickDays={onPickDays} />
+        <MonthGrid fit month={anchor.slice(0, 7)} trips={awayFromBase(trips)} bookings={bookings} today={today} onTrip={onTrip} onOpenDay={openDay} onPickDays={onPickDays} />
       ) : view === "week" ? (
         <WeekGrid anchor={anchor} trips={awayFromBase(trips)} bookings={bookings} today={today} onTrip={onTrip} onBooking={onBooking} onOpenDay={openDay} onPickDays={onPickDays} />
       ) : (
@@ -367,7 +402,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
   );
 }
 
-const HOUR = 52; // px per hour on the day's timeline
+const MIN_HOUR = 15; // px per hour: only a very short window goes below this, and then the timeline scrolls
 // Line heights in px, matched in globals.css: a block shows only as many whole lines as its height holds.
 const WEEK_TIME = 12;
 const DAY_TITLE = 16;
@@ -401,21 +436,17 @@ function DayView({
 }) {
   const here = tripsOn(trips, anchor);
   const { stays, timed } = daySchedule(bookings, anchor);
+  // The same waking hours as the week, widened by anything earlier or later, stretched to fill the screen.
+  const { lo, hi } = timeWindow(timed);
   const hues = useMemo(() => stayHues(bookings), [bookings]);
   const scroller = useRef<HTMLDivElement>(null);
   const hours = useRef<HTMLDivElement>(null);
+  const HOUR = Math.max(MIN_HOUR, useRoom(scroller, hours) / ((hi - lo) / 60));
+  const at = (min: number) => ((Math.min(hi, Math.max(lo, min)) - lo) / 60) * HOUR;
   const [menu, setMenu] = useState<{ x: number; y: number; time?: string } | null>(null);
   const hold = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const [now, setNow] = useState(() => new Date());
 
-  // Open on the morning, or on the first thing that day if it's earlier or later.
-  const first = timed.length ? Math.min(...timed.map((t) => t.start)) : 8 * 60;
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const at = anchor === today ? now.getHours() * 60 - 90 : Math.min(first, 8 * 60) - 30;
-    el.scrollTop = Math.max(0, (at / 60) * HOUR);
-  }, [anchor]);
   useEffect(() => {
     if (anchor !== today) return;
     const id = setInterval(() => setNow(new Date()), 60_000);
@@ -445,7 +476,7 @@ function DayView({
     if (!el) return undefined;
     const y = clientY - el.getBoundingClientRect().top;
     if (y < 0) return undefined;
-    return hhmm(Math.min(23 * 60 + 30, Math.floor(((y / HOUR) * 60) / 30) * 30));
+    return hhmm(Math.min(hi - 30, lo + Math.floor(((y / HOUR) * 60) / 30) * 30));
   };
   const openMenu = (x: number, y: number) => onAdd && setMenu({ x: Math.min(x, window.innerWidth - 228), y: Math.min(y, window.innerHeight - 110), time: timeAt(y) });
   const add = (what: "trip" | "booking") => {
@@ -496,7 +527,7 @@ function DayView({
           </div>
         )}
         {loaded && !here.length && <p className="anone">At base.</p>}
-        {stays.map(({ b, phase, night }) => {
+        {stays.length > 0 && <div className={`dstays ${stays.length > 1 ? "many" : ""}`}>{stays.map(({ b, phase, night }) => {
           const n = nights(b);
           const when =
             phase === "in"
@@ -505,7 +536,7 @@ function DayView({
                 ? ["Check out today"]
                 : [`Night ${night} of ${n}`, `out ${fmtDate(b.end_date!)}`];
           return (
-            <button key={b.id} className={`dstay c-stays st-${hues.get(b.id) ?? 0} ${phase}`} onClick={() => onBooking(b.id)}>
+            <button key={b.id} title={b.title} className={`dstay c-stays st-${hues.get(b.id) ?? 0} ${phase}`} onClick={() => onBooking(b.id)}>
               <TypeTile type="stay" />
               <span className="n">
                 <span className="ttl">{b.title}</span>
@@ -513,24 +544,24 @@ function DayView({
               </span>
             </button>
           );
-        })}
+        })}</div>}
       </div>
 
       <div className="hours-scroll" ref={scroller}>
-        <div className="hours" ref={hours} style={{ height: 24 * HOUR }}>
-          {Array.from({ length: 24 }, (_, h) => (
+        <div className="hours" ref={hours} style={{ height: at(hi) }}>
+          {Array.from({ length: (hi - lo) / 60 }, (_, h) => (
             <div key={h} className="hour" style={{ top: h * HOUR, height: HOUR }}>
-              <span className="hl">{h === 0 ? "" : hhmm(h * 60)}</span>
+              <span className="hl">{h === 0 ? "" : hhmm(lo + h * 60)}</span>
             </div>
           ))}
-          {anchor === today && <div className="now-line" style={{ top: (nowMin / 60) * HOUR }} aria-hidden="true" />}
+          {anchor === today && nowMin >= lo && nowMin <= hi && <div className="now-line" style={{ top: at(nowMin) }} aria-hidden="true" />}
           <div className="blocks">
             {timed.map((blk) => {
               const { b, start, end, col, cols, fromBefore, intoAfter, guessed } = blk;
-              const short = end - start < 50;
               const when = blockTime(blk);
-              const height = Math.max(((end - start) / 60) * HOUR - 2, DAY_TITLE + 2);
-              const top = Math.min((start / 60) * HOUR + 1, 24 * HOUR - height);
+              const height = Math.max(at(end) - at(start) - 2, DAY_TITLE + 2);
+              const top = Math.min(at(start) + 1, at(hi) - height);
+              const short = height - 8 < DAY_TITLE + DAY_SUB;
               const sub = [b.provider, Number(b.cost) > 0 ? money(b.cost, currency) : ""].filter(Boolean).join(" · ");
               const room = height - 8 - DAY_SUB; // less the padding and the time
               const showSub = !!sub && room >= 2 * DAY_TITLE + DAY_SUB;
@@ -599,21 +630,15 @@ function WeekGrid({
   onBooking: (id: string) => void;
   onOpenDay: (day: string) => void;
   onPickDays?: (start: string, end: string) => void;
-  /** The small copy on Home: all seven days fit the width, so nothing scrolls sideways. */
+  /** The small copy on Home, at a set height; the Calendar tab's fills the screen. */
   mini?: boolean;
 }) {
+  const narrow = useNarrow();
+  const small = mini || narrow;
   const pick = useDayPick(onOpenDay, onPickDays);
   const peek = useDayPeek();
   const days = viewDays("week", anchor);
-  // On a narrow screen only the first few columns fit, so bring the current day into view.
   const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const box = scroller.current;
-    if (!box || box.scrollWidth <= box.clientWidth) return;
-    const col = box.querySelector<HTMLElement>(".wcell.today") ?? box.querySelector<HTMLElement>(".wcell");
-    if (!col) return;
-    box.scrollLeft = Math.max(0, Math.min(col.offsetLeft - 8, box.scrollWidth - box.clientWidth));
-  }, [anchor, today]);
   // Where you are, one line a day: trips that share a day split it side by side, in the order you're in them.
   const stopsOn = (d: string) => dayStops(trips, d).flat();
   const stops = [addDays(days[0], -1), ...days, addDays(days[6], 1)].map(stopsOn);
@@ -626,14 +651,16 @@ function WeekGrid({
   const hues = useMemo(() => stayHues(bookings), [bookings]);
   // Each day is a timeline, like Google Calendar's week: a booking sits at its hour. Untimed ones go in an all-day row.
   const { lo, hi } = timeWindow(sched.flatMap((x) => x.timed));
-  const PX = mini ? 26 : 44; // per hour
+  const times = useRef<HTMLDivElement>(null);
+  const room = useRoom(scroller, times, !mini);
+  const PX = mini ? 26 : Math.max(MIN_HOUR, room / ((hi - lo) / 60)); // per hour
   const at = (min: number) => ((Math.min(hi, Math.max(lo, min)) - lo) / 60) * PX;
   const hourMarks = Array.from({ length: (hi - lo) / 60 }, (_, i) => lo + i * 60);
   const gutter = (key: string, cls = "") => <div key={key} className={`wgut ${cls}`} aria-hidden="true" />;
 
   return (
     <div className="scroller" ref={scroller}>
-      <div className={`wgrid ${mini ? "mini" : ""}`} ref={pick.ref as React.RefObject<HTMLDivElement>} {...pick.bind} {...peek.bind}>
+      <div className={`wgrid ${small ? "mini" : ""}`} ref={pick.ref as React.RefObject<HTMLDivElement>} {...pick.bind} {...peek.bind}>
         {/* Where you are: folder tabs standing on the dates, so a place never looks like the stay under them. */}
         {stops.some((x) => x.length) && gutter("g-p", "place")}
         {stops.some((x) => x.length) &&
@@ -706,7 +733,7 @@ function WeekGrid({
               })}
             </div>
           ))}
-        <div className="wgut wtimes" style={{ height: at(hi) }} aria-hidden="true">
+        <div ref={times} className="wgut wtimes" style={{ height: at(hi) }} aria-hidden="true">
           {hourMarks.map((m) => (
             <span key={m} style={{ top: at(m) }}>
               {m === lo ? "" : clockRange({ time: hhmm(m), arrive_time: "" })}
@@ -723,7 +750,7 @@ function WeekGrid({
           >
             {sched[col].timed.map((blk) => {
               const { b, start, end, col: c, cols, guessed } = blk;
-              const line = mini ? 13 : 14; // the title's line height, set here so only whole lines ever show
+              const line = small ? 13 : 14; // the title's line height, set here so only whole lines ever show
               const h = Math.max(at(end) - at(start), line + 3);
               const top = Math.min(at(start), at(hi) - h); // something just before midnight stays inside the grid
               const when = blockTime(blk);
@@ -830,6 +857,7 @@ function MonthGrid({
   onTrip,
   onOpenDay,
   onPickDays,
+  fit = false,
 }: {
   month: string;
   trips: Trip[];
@@ -838,6 +866,8 @@ function MonthGrid({
   onTrip: (id: string) => void;
   onOpenDay: (day: string) => void;
   onPickDays?: (start: string, end: string) => void;
+  /** Fill the screen rather than taking a set height a week. */
+  fit?: boolean;
 }) {
   const pick = useDayPick(onOpenDay, onPickDays);
   const peek = useDayPeek();
@@ -847,10 +877,22 @@ function MonthGrid({
   const start = first - weekdayOfFirst;
   const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
   const cells = Math.ceil((weekdayOfFirst + daysInMonth) / 7) * 7;
+  const box = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow();
+  const firstCell = useRef<HTMLDivElement>(null);
+  const weekH = Math.max(60, useRoom(box, firstCell, fit) / (cells / 7));
+  /** How many trip bars a day has room for, under its number and any stay; the rest are counted in "+n more". */
+  const barsIn = (n: number, stay: boolean) => {
+    if (!fit) return Math.min(n, 3);
+    const bar = narrow ? 19 : 22;
+    const room = weekH - (narrow ? 25 : 28) - (stay ? 19 : 0);
+    if (n * bar <= room + 3) return n;
+    return Math.max(0, Math.floor((room - 15) / bar));
+  };
 
   return (
-    <div className="scroller">
-      <div className="grid" ref={pick.ref as React.RefObject<HTMLDivElement>} {...pick.bind} {...peek.bind}>
+    <div className="scroller" ref={box}>
+      <div className="grid" style={fit ? { gridTemplateRows: `auto repeat(${cells / 7}, ${weekH}px)` } : undefined} ref={pick.ref as React.RefObject<HTMLDivElement>} {...pick.bind} {...peek.bind}>
         {DOWS.map((d) => (
           <div key={d} className="dow">
             {d}
@@ -861,20 +903,21 @@ function MonthGrid({
           const ds = fromDayNum(n);
           const col = i % 7;
           const here = tripsOn(trips, ds).map((t) => ({ t, a: dayNum(t.start_date!), b: dayNum(tripEnd(t)!) }));
+          const beds = bookings
+            .filter((b) => b.type === "stay" && b.date && b.date <= ds && (b.end_date && b.end_date > b.date ? ds < b.end_date : ds === b.date))
+            .slice(0, 1);
+          const shown = barsIn(here.length, beds.length > 0);
           return (
-            <div key={ds} data-day={ds} data-peek={ds} className={`cell ${ds.slice(0, 7) !== month ? "out" : ""} ${ds === today ? "today" : ""} ${inSel(pick.sel, ds) ? "sel" : ""}`}>
+            <div key={ds} ref={i === 0 ? firstCell : undefined} data-day={ds} data-peek={ds} className={`cell ${ds.slice(0, 7) !== month ? "out" : ""} ${ds === today ? "today" : ""} ${inSel(pick.sel, ds) ? "sel" : ""}`}>
               <span className="dnum">{+ds.slice(8)}</span>
               {/* The night's bed, under the date: a stay you check in to, or are still in, that day. */}
-              {bookings
-                .filter((b) => b.type === "stay" && b.date && b.date <= ds && (b.end_date && b.end_date > b.date ? ds < b.end_date : ds === b.date))
-                .slice(0, 1)
-                .map((b) => (
-                  <span key={b.id} className="mstay" title={b.title}>
-                    <BedIcon />
-                    <StayName title={b.title} />
-                  </span>
-                ))}
-              {here.slice(0, 3).map(({ t, a, b }) => {
+              {beds.map((b) => (
+                <span key={b.id} className="mstay" title={b.title}>
+                  <BedIcon />
+                  <StayName title={b.title} />
+                </span>
+              ))}
+              {here.slice(0, shown).map(({ t, a, b }) => {
                 const showLabel = n === a || col === 0 || ds.endsWith("-01");
                 return (
                   <button
@@ -887,7 +930,7 @@ function MonthGrid({
                   </button>
                 );
               })}
-              {here.length > 3 && <span className="more">+{here.length - 3} more</span>}
+              {here.length > shown && <span className="more">{shown ? `+${here.length - shown} more` : `${here.length} trip${here.length > 1 ? "s" : ""}`}</span>}
             </div>
           );
         })}
