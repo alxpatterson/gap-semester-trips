@@ -8,7 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { bookingDetails, bookingSpan, bookingTitle, uid, type Wall } from "./ics";
-import { addDays, dayStops, GUESS_HOURS, JOURNEY_TYPES } from "./logic";
+import { addDays, dayStops, GUESS_HOURS, isSettled, JOURNEY_TYPES } from "./logic";
 import type { Booking, Trip } from "./types";
 import { instantOf, zoneOf } from "./zones";
 
@@ -92,7 +92,7 @@ export function bookingToEvent(b: Booking, trip: Trip | undefined, trips: Trip[]
     description: [...bookingDetails(b, trip), link].filter(Boolean).join("\n"),
     start,
     end,
-    status: b.status === "booked" ? "confirmed" : "tentative",
+    status: isSettled(b) ? "confirmed" : "tentative",
     transparency: "opaque",
   });
 }

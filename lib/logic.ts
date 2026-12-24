@@ -1,4 +1,4 @@
-import type { Booking, BookingType, Category, MemberRole, Task, Trip, TripKind } from "./types";
+import type { Booking, BookingStatus, BookingType, Category, MemberRole, Task, Trip, TripKind } from "./types";
 
 // ---------- Labels ----------
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -19,6 +19,18 @@ export const BOOKING_TYPES: Record<BookingType, string> = {
   activity: "Event",
   other: "Other",
 };
+/** What a booking's tag says; `short` is for the week's narrow columns. */
+export const BOOKING_STATUSES: Record<BookingStatus, { label: string; short: string }> = {
+  booked: { label: "Booked", short: "Booked" },
+  walkin: { label: "Walk-in", short: "Walk-in" },
+  todo: { label: "Need to book", short: "To book" },
+  review: { label: "Check", short: "Check" },
+};
+/** Nothing left to do: it's booked, or it takes no bookings. */
+export const isSettled = (b: Pick<Booking, "status">) => b.status === "booked" || b.status === "walkin";
+/** A booking's name for a tooltip, saying so when it isn't simply booked. */
+export const titleWithStatus = (b: Pick<Booking, "status" | "title">) =>
+  b.status === "booked" ? b.title : `${b.title} (${BOOKING_STATUSES[b.status].label.toLowerCase()})`;
 /** The types that go somewhere: they get an arrival time and count as a journey. */
 export const JOURNEY_TYPES: BookingType[] = ["flight", "train", "bus", "car", "boat"];
 
@@ -422,9 +434,9 @@ export const shortStay = (title: string) => title.normalize("NFC").replace(LODGI
 /**
  * For the calendar only: stays at the same hotel that run back to back (one checks out the day the
  * next checks in) are drawn as one stay, from the first check-in to the last check-out, under the
- * first booking's id and the hotel's name. The bookings themselves are left alone everywhere else.
+ * first booking's id and the hotel's name. If any of them is still to book, so is the whole. The bookings themselves are left alone everywhere else.
  */
-export function mergeStays<T extends Pick<Booking, "type" | "date" | "end_date" | "title" | "provider">>(bookings: T[]): T[] {
+export function mergeStays<T extends Pick<Booking, "type" | "date" | "end_date" | "title" | "provider"> & { status?: BookingStatus }>(bookings: T[]): T[] {
   const stays = bookings.filter((b) => b.type === "stay" && b.date).sort((a, b) => a.date!.localeCompare(b.date!));
   const merged = new Map<T, T>();
   const dropped = new Set<T>();
@@ -440,38 +452,13 @@ export function mergeStays<T extends Pick<Booking, "type" | "date" | "end_date" 
       head = run = b;
       continue;
     }
+    if (b.status && !isSettled({ status: b.status }) && (!run.status || isSettled({ status: run.status }))) run = { ...run, status: b.status } as T;
     // Name the run after the hotel, the shortest title in it ("The Standard, London").
     if (b.title.length < run.title.length) run = { ...run, title: b.title } as T;
   }
   if (head && run && run !== head) merged.set(head, run);
   if (!merged.size) return bookings;
   return bookings.filter((b) => !dropped.has(b)).map((b) => merged.get(b) ?? b);
-}
-
-/** How many shades the calendar has for stays: `--stay-0` and up in globals.css. */
-export const STAY_HUES = 5;
-
-/**
- * Which shade each stay is drawn in, by booking id. A hotel keeps its shade when you go back to it, and a
- * new one never takes the shade of a stay it touches or overlaps while there is another to give it.
- */
-export function stayHues(bookings: Pick<Booking, "id" | "type" | "date" | "end_date" | "title">[]): Map<string, number> {
-  const hues = new Map<string, number>();
-  const byHotel = new Map<string, number>();
-  const stays = bookings.filter((b) => b.type === "stay" && b.date).sort((a, b) => a.date!.localeCompare(b.date!) || a.id.localeCompare(b.id));
-  let next = 0;
-  stays.forEach((b, i) => {
-    let hue = byHotel.get(hotelOf(b.title));
-    if (hue === undefined) {
-      const near = new Set(stays.slice(0, i).filter((x) => (x.end_date || x.date!) >= b.date!).map((x) => hues.get(x.id)));
-      hue = next;
-      for (let k = 0; k < STAY_HUES && near.has(hue); k++) hue = (hue + 1) % STAY_HUES;
-      next = (hue + 1) % STAY_HUES;
-      byHotel.set(hotelOf(b.title), hue);
-    }
-    hues.set(b.id, hue);
-  });
-  return hues;
 }
 
 /** Which line each stay goes on so none overlap: the first line free by its check-in day. Checking out and in on one day can share. */

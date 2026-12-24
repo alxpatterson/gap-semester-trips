@@ -338,7 +338,7 @@ export function CountryPopup({
               .sort((a, b) => (a.start_date || "9").localeCompare(b.start_date || "9"))
               .map((t) => (
                 <li key={t.id}>
-                  <button className={`trip-item k-${t.kind} ${tripEnd(t) && tripEnd(t)! < today ? "past" : ""}`} onClick={() => onTrip(t.id)}>
+                  <button className={`trip-item k-trip ${tripEnd(t) && tripEnd(t)! < today ? "past" : ""}`} onClick={() => onTrip(t.id)}>
                     <span className="sw" />
                     <span className="t">{t.title}</span>
                     <span className={`pill ${t.status}`}>{t.status}</span>

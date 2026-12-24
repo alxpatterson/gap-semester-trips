@@ -37,6 +37,9 @@ describe("importing a plan", () => {
       ["food", "todo", "t0", "20:30", "", 0],
     ]);
   });
+  it("reads a walk-in however it's written", () => {
+    for (const w of ["walk-in", "Walk in", "WALKIN"]) expect(readImport(csv(`food,,Kiln,2027-01-02,,,,,${w},,,,,`), none).bookings[0].status).toBe("walkin");
+  });
   it("works out day/month order from the whole file, and says when it can't", () => {
     const eu = readImport(csv("trip,,Rome,3/4/2027,25/4/2027,,,Rome,,,,,,"), none);
     expect(eu.trips[0]).toMatchObject({ start_date: "2027-04-03", end_date: "2027-04-25", kind: "travel" });

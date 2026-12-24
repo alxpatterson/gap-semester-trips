@@ -17,7 +17,7 @@ export const MAX_ROWS = 200;
 export const MAX_PROCESSED_IDS = 300;
 
 const BOOKING_TYPES: BookingType[] = ["stay", "flight", "train", "bus", "car", "boat", "food", "activity", "other"];
-const BOOKING_STATUSES: BookingStatus[] = ["todo", "booked", "review"];
+const BOOKING_STATUSES: BookingStatus[] = ["todo", "booked", "walkin", "review"];
 const TRIP_KINDS: TripKind[] = ["base", "weekend", "travel", "other"];
 const TRIP_STATUSES: TripStatus[] = ["idea", "planned", "booked"];
 

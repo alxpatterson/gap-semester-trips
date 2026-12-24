@@ -6,12 +6,13 @@ import {
   BOOKING_TYPES,
   categoryOf,
   bookingsOn,
+  isSettled,
+  titleWithStatus,
   daySchedule,
   blockTime,
   timeWindow,
   mergeStays,
   runOf,
-  stayHues,
   stayLanes,
   dayStops,
   addDays,
@@ -41,7 +42,7 @@ import {
   type PlanRange,
 } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { BedIcon, TypeTile } from "./ui";
+import { BookingPill, SmallIcon, TypeTile } from "./ui";
 
 
 /**
@@ -222,7 +223,8 @@ function StayName({ title }: { title: string }) {
       const icon = box.querySelector<SVGElement>(".bed")?.getBoundingClientRect().width ?? 0;
       const css = getComputedStyle(box);
       const room = box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - (icon ? icon + 4 : 0);
-      setCut(ghost.offsetWidth > room);
+      const tag = box.querySelector<HTMLElement>(".tag")?.offsetWidth ?? 0;
+      setCut(ghost.offsetWidth > room - (tag ? tag + 4 : 0));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -322,9 +324,16 @@ export function CalendarPanel({
       )}
 
       <div className="legend">
-        <span className="k-weekend"><i />Weekend trip</span>
-        <span className="k-travel"><i />Travel leg</span>
-        <span className="k-other"><i />Other</span>
+        <span className="k-trip"><i><SmallIcon of="trip" /></i>Trip</span>
+        <span className="c-stays"><i><SmallIcon of="stay" /></i>Stay</span>
+        {/* Month and All draw only trips and stays. */}
+        {view === "week" && (
+          <>
+            <span className="c-transport"><i><SmallIcon of="flight" /></i>Transport</span>
+            <span className="c-food"><i><SmallIcon of="food" /></i>Food</span>
+            <span className="c-events"><i><SmallIcon of="activity" /></i>Event</span>
+          </>
+        )}
         <span className="note">Striped = still an idea</span>
       </div>
     </div>
@@ -365,7 +374,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
         <b>{fmtDate(day)}</b>
       </div>
       {here.map((t) => (
-        <div key={t.id} className={`peek-trip k-${t.kind} ${t.status === "idea" ? "idea" : ""}`}>
+        <div key={t.id} className={`peek-trip k-trip ${t.status === "idea" ? "idea" : ""}`}>
           <span className="t">{t.title}</span>
           <span className="d">{[t.place, fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
         </div>
@@ -383,6 +392,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
                     .join(" · ")}
                 </span>
               </span>
+              <BookingPill status={b.status} small />
             </div>
           ))}
         </div>
@@ -394,6 +404,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
             <span className="ttl">{b.title}</span>
             <span className="sub">{[clockRange(b) || BOOKING_TYPES[b.type], b.provider].filter(Boolean).join(" · ")}</span>
           </span>
+          <BookingPill status={b.status} small />
         </div>
       ))}
       {!here.length && !items.length && !stays.length && <p className="anone">Nothing planned yet.</p>}
@@ -405,6 +416,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
 const MIN_HOUR = 15; // px per hour: only a very short window goes below this, and then the timeline scrolls
 // Line heights in px, matched in globals.css: a block shows only as many whole lines as its height holds.
 const WEEK_TIME = 12;
+const WEEK_TAG = 15; // the tag, or the line it shares with the time
 const DAY_TITLE = 16;
 const DAY_SUB = 15;
 
@@ -438,7 +450,6 @@ function DayView({
   const { stays, timed } = daySchedule(bookings, anchor);
   // The same waking hours as the week, widened by anything earlier or later, stretched to fill the screen.
   const { lo, hi } = timeWindow(timed);
-  const hues = useMemo(() => stayHues(bookings), [bookings]);
   const scroller = useRef<HTMLDivElement>(null);
   const hours = useRef<HTMLDivElement>(null);
   const HOUR = Math.max(MIN_HOUR, useRoom(scroller, hours) / ((hi - lo) / 60));
@@ -519,8 +530,8 @@ function DayView({
         {here.length > 0 && (
           <div className="dtabs">
             {here.map((t) => (
-              <button key={t.id} className={`atrip k-${t.kind} ${t.status === "idea" ? "idea" : ""}`} onClick={() => onTrip(t.id)}>
-                <span className="t">{t.start_date === anchor ? `Arrive in ${t.place || t.title}` : t.title}</span>
+              <button key={t.id} className={`atrip k-trip ${t.status === "idea" ? "idea" : ""}`} onClick={() => onTrip(t.id)}>
+                <span className="t"><SmallIcon of="trip" />{t.start_date === anchor ? `Arrive in ${t.place || t.title}` : t.title}</span>
                 <span className="d">{[t.place || KINDS[t.kind], fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
               </button>
             ))}
@@ -536,12 +547,13 @@ function DayView({
                 ? ["Check out today"]
                 : [`Night ${night} of ${n}`, `out ${fmtDate(b.end_date!)}`];
           return (
-            <button key={b.id} title={b.title} className={`dstay c-stays st-${hues.get(b.id) ?? 0} ${phase}`} onClick={() => onBooking(b.id)}>
+            <button key={b.id} title={titleWithStatus(b)} className={`dstay c-stays ${phase}`} onClick={() => onBooking(b.id)}>
               <TypeTile type="stay" />
               <span className="n">
                 <span className="ttl">{b.title}</span>
                 <span className="sub">{[...when, b.provider].filter(Boolean).join(" · ")}</span>
               </span>
+              <BookingPill status={b.status} small />
             </button>
           );
         })}</div>}
@@ -569,16 +581,24 @@ function DayView({
               return (
                 <button
                   key={b.id}
-                  className={`hblock c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""} ${fromBefore ? "cut-top" : ""} ${intoAfter ? "cut-bot" : ""}`}
+                  className={`hblock ${cols > 1 ? "pair" : ""} c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""} ${fromBefore ? "cut-top" : ""} ${intoAfter ? "cut-bot" : ""}`}
                   style={{ top, height, left: `${(col / cols) * 100}%`, width: `calc(${100 / cols}% - 4px)`, "--lines": lines } as CSSProperties}
                   onClick={() => onBooking(b.id)}
-                  title={[`${b.title} · ${when}${guessed ? " (no time set)" : ""}`, sub].filter(Boolean).join(" · ")}
+                  title={[`${titleWithStatus(b)} · ${when}${guessed ? " (no time set)" : ""}`, sub].filter(Boolean).join(" · ")}
                 >
                   <span className="ttl">
+                    <SmallIcon of={b.type} />
                     {b.title}
                     {short && <span className="tm">, {when}</span>}
                   </span>
-                  {!short && <span className="tm">{when}</span>}
+                  {short ? (
+                    <BookingPill status={b.status} small />
+                  ) : (
+                    <span className="tmrow">
+                      <span className="tm">{when}</span>
+                      <BookingPill status={b.status} small />
+                    </span>
+                  )}
                   {!short && showSub && <span className="sub">{sub}</span>}
                 </button>
               );
@@ -648,7 +668,6 @@ function WeekGrid({
   // Stays that overlap (a weekend hotel while the flat is still yours) get a line each; back-to-back ones share one.
   const laneOf = stayLanes(sleep.flat().map(({ b }) => b));
   const lanes = Array.from({ length: Math.max(0, ...laneOf.values()) + 1 }, (_, l) => sleep.map((x) => x.filter(({ b }) => laneOf.get(b.id) === l)));
-  const hues = useMemo(() => stayHues(bookings), [bookings]);
   // Each day is a timeline, like Google Calendar's week: a booking sits at its hour. Untimed ones go in an all-day row.
   const { lo, hi } = timeWindow(sched.flatMap((x) => x.timed));
   const times = useRef<HTMLDivElement>(null);
@@ -673,13 +692,13 @@ function WeekGrid({
                 return (
                   <button
                     key={t.id}
-                    className={`bar k-${t.kind} ${t.status === "idea" ? "idea" : ""} ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${opens ? "" : "cont"}`}
+                    className={`bar k-trip ${t.status === "idea" ? "idea" : ""} ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${opens ? "" : "cont"}`}
                     style={opens ? ({ "--run": runOf(stopIds, t.id, col).days * stops[col + 1].length } as CSSProperties) : undefined}
                     title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
                     onClick={() => onTrip(t.id)}
                   >
                     {/* Repeated per column so a scrolled phone still names the tab; once the whole week fits, one name runs along it. */}
-                    <span className="lbl">{t.title}</span>
+                    <span className="lbl">{(!narrow || runOf(stopIds, t.id, col).days >= 2) && <SmallIcon of="trip" />}{t.title}</span>
                   </button>
                 );
               })}
@@ -707,9 +726,9 @@ function WeekGrid({
                       return (
                         <button
                           key={b.id}
-                          className={`bar sbar c-stays st-${hues.get(b.id) ?? 0} ${first ? "s" : ""} ${out || col === 6 ? "e" : ""}`}
-                          title={`${b.title} · ${fmtRange(b.date, b.end_date)}`}
-                          aria-label={b.title}
+                          className={`bar sbar c-stays ${first ? "s" : ""} ${out || col === 6 ? "e" : ""}`}
+                          title={`${titleWithStatus(b)} · ${fmtRange(b.date, b.end_date)}`}
+                          aria-label={titleWithStatus(b)}
                           onClick={() => onBooking(b.id)}
                         />
                       );
@@ -722,8 +741,10 @@ function WeekGrid({
                       return (
                         <span key={`n-${b.id}`} className={`srun ${n < 1.6 ? "tight" : ""}`} style={{ left: `${i * cell}%`, width: `${n * 100}%` }} aria-hidden="true">
                           <span className="slbl">
-                            <BedIcon />
+                            <SmallIcon of="stay" />
                             <StayName title={b.title} />
+                            {/* Only when there's something to do, and room to say it. */}
+                            {!isSettled(b) && n >= (narrow ? 2.5 : 1) && <BookingPill status={b.status} small />}
                           </span>
                         </span>
                       );
@@ -757,26 +778,45 @@ function WeekGrid({
               // Home's columns on a phone are too narrow for a start and an end.
               const starts = blk.fromBefore ? when : (guessed ? "≈ " : "") + clockRange({ time: hhmm(start), arrive_time: "" });
               const room = h - 6; // less the gap below the block and its padding
-              const short = room < line + WEEK_TIME;
-              const lines = Math.max(1, Math.floor((room - (when ? WEEK_TIME : 0)) / line));
+              const short = room < line + (narrow ? WEEK_TIME : WEEK_TAG);
+              // The tag shares the time's line where the column is wide enough. On a phone, or beside another
+              // booking, it takes a line of its own if there's one to spare; if not, anything not booked takes the
+              // time's, since where the block stands says the time already. Side by side on a phone, or three
+              // abreast, there's no width for one at all.
+              const own = (narrow ? cols === 1 : cols === 2) && !short;
+              const fits = own && room >= line + WEEK_TIME + WEEK_TAG;
+              const swap = own && !fits && b.status !== "booked" && room >= line + WEEK_TAG;
+              const beside = !narrow && cols === 1;
+              const showTime = !!when && !short && !swap;
+              const under = short ? 0 : beside ? WEEK_TAG : (showTime ? WEEK_TIME : 0) + (fits || swap ? WEEK_TAG : 0);
+              const lines = Math.max(1, Math.floor((room - under) / line));
+              const tag = <BookingPill status={b.status} small />;
               return (
                 <button
                   key={b.id}
-                  className={`wbk tblk c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""}`}
+                  className={`wbk tblk ${cols > 1 ? "pair" : ""} c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""}`}
                   style={{ top, height: h - 2, left: `calc(${(c / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, "--line-h": `${line}px`, "--lines": lines } as CSSProperties}
-                  title={`${b.title} · ${when}${guessed ? " (no time set)" : ""}`}
+                  title={`${titleWithStatus(b)} · ${when}${guessed ? " (no time set)" : ""}`}
                   onClick={() => onBooking(b.id)}
                 >
                   <span className="n">
+                    {/* In a phone's column the name comes first; the colour says the category already. */}
+                    {(!narrow || lines >= 4) && <SmallIcon of={b.type} />}
                     {b.title}
                     {short && when && <span className="tm">, {when}</span>}
                   </span>
-                  {!short && when && (
-                    <span className="tm">
-                      <span className="tm-all">{when}</span>
-                      <span className="tm-start">{starts}</span>
+                  {!short && (
+                    <span className="tmrow">
+                      {showTime && (
+                        <span className="tm">
+                          <span className="tm-all">{when}</span>
+                          <span className="tm-start">{starts}</span>
+                        </span>
+                      )}
+                      {beside && tag}
                     </span>
                   )}
+                  {(fits || swap || (short && beside && b.status !== "booked")) && tag}
                 </button>
               );
             })}
@@ -913,7 +953,7 @@ function MonthGrid({
               {/* The night's bed, under the date: a stay you check in to, or are still in, that day. */}
               {beds.map((b) => (
                 <span key={b.id} className="mstay" title={b.title}>
-                  <BedIcon />
+                  <SmallIcon of="stay" />
                   <StayName title={b.title} />
                 </span>
               ))}
@@ -922,10 +962,11 @@ function MonthGrid({
                 return (
                   <button
                     key={t.id}
-                    className={`bar k-${t.kind} ${t.status === "idea" ? "idea" : ""} ${n === a ? "s" : ""} ${n === b || col === 6 ? "e" : ""}`}
+                    className={`bar k-trip ${t.status === "idea" ? "idea" : ""} ${n === a ? "s" : ""} ${n === b || col === 6 ? "e" : ""}`}
                     title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
                     onClick={() => onTrip(t.id)}
                   >
+                    {showLabel && !narrow && <SmallIcon of="trip" />}
                     {showLabel ? t.title : " "}
                   </button>
                 );
@@ -972,7 +1013,7 @@ export function TripRail({
           const past = !!tripEnd(t) && tripEnd(t)! < today;
           return (
             <li key={t.id}>
-              <button className={`trip-item k-${t.kind} ${past ? "past" : ""}`} onClick={() => onTrip(t.id)}>
+              <button className={`trip-item k-trip ${past ? "past" : ""}`} onClick={() => onTrip(t.id)}>
                 <span className="sw" />
                 <span className="t">{t.title}</span>
                 <span className={`pill ${t.status}`}>{t.status}</span>

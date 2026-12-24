@@ -38,7 +38,7 @@ export const SECTION = {
 } as const;
 
 const TRIP_STATUS: Record<TripStatus, string> = { idea: "Idea", planned: "Planned", booked: "Booked" };
-const BOOKING_STATUS: Record<BookingStatus, string> = { todo: "To book", booked: "Booked", review: "Check" };
+const BOOKING_STATUS: Record<BookingStatus, string> = { todo: "To book", booked: "Booked", walkin: "Walk-in", review: "Check" };
 const BOOKING_TYPE: Record<BookingType, string> = {
   stay: "Stay", flight: "Flight", train: "Train", bus: "Bus", car: "Car", boat: "Boat",
   food: "Food", activity: "Activity", other: "Other",

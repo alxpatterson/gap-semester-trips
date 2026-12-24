@@ -4,6 +4,7 @@
   /* Pastels are fills, never text. Anything sitting on a pastel uses --tint-ink or mixes the hue into --ink. */
   --accent: #A3D9C0; --accent-ink: #1E4234;
   --k-base: #A3D9C0; --k-weekend: #F0CDA0; --k-travel: #AEC8EC; --k-other: #D3CCC4; --k-event: #D9C2EA;
+  --k-trip: #F2B9C6; /* where you are: its own hue, so a place never looks like a flight or a dinner */
   --good: #A3D9C0; --warn: #F0CDA0; --bad: #F3B6AF;
   /* The map's own ground: sea cool enough to read as water beside the warm neutral everywhere else. */
   --map-sea: #E3EAEF; --map-land: #DDD7CF;
@@ -17,8 +18,6 @@
      --ev-plain is for event text with no box behind it. */
   --ev-ink: #000; --ev-plain: #000; --ev-fill: 42%; --ev-hover: 58%; --ev-gap: 0%;
   --ev-time: color-mix(in srgb, var(--ev-ink) 66%, transparent); /* an event's time, quieter than its title */
-  /* Stays: shades close to the base green, so they read as one kind of thing and still tell apart. */
-  --stay-0: #A3D9C0; --stay-1: #C6DB98; --stay-2: #97D3DB; --stay-3: #94CB99; --stay-4: #CFDCC0;
   --tab-fill: 32%;       /* the folder tabs: a paler wash than the events, with --ev-plain text */
   --tint: 42%;           /* how much hue goes into a translucent wash */
   /* One tight radius scale: marks, then controls, then the panels that hold them. Nothing is a capsule. */
@@ -136,6 +135,11 @@ a { color: var(--link); }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; color: var(--ink); font-size: 12px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 14px; height: 6px; border-radius: 1px; display: inline-block; background: var(--kc); }
+.legend i:has(.ico) { width: 18px; height: 18px; border-radius: var(--r-sm); display: grid; place-items: center; background: color-mix(in srgb, var(--kc) var(--ev-fill), var(--surface)); }
+.legend .ico { width: 11px; height: 11px; margin: 0; }
+/* The calendar's small icons, in line with the text they start. */
+.ico { width: 1em; height: 1em; flex: none; vertical-align: -.12em; margin-right: 4px; }
+.slbl .ico, .mstay .ico { margin-right: 0; }
 .scroller { overflow-x: auto; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(74px, 1fr)); min-width: 540px; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .dow { font-size: 12px; color: var(--ink); padding: 6px 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--soft); }
@@ -174,12 +178,12 @@ a { color: var(--link); }
   .legend .note { display: none; }
 }
 
-.k-base { --kc: var(--k-base); } .k-weekend { --kc: var(--k-weekend); } .k-travel { --kc: var(--k-travel); } .k-other { --kc: var(--k-other); }
+/* One colour per category, everywhere: a trip whatever its kind, then each category of booking. */
+.k-trip { --kc: var(--k-trip); }
 
 /* Icon tile: the square that anchors every booking row, coloured by category */
 .c-stays { --kc: var(--k-base); } .c-transport { --kc: var(--k-travel); } .c-food { --kc: var(--k-weekend); }
 .c-events { --kc: var(--k-event); } .c-other { --kc: var(--k-other); }
-.st-0 { --kc: var(--stay-0); } .st-1 { --kc: var(--stay-1); } .st-2 { --kc: var(--stay-2); } .st-3 { --kc: var(--stay-3); } .st-4 { --kc: var(--stay-4); }
 .tile { width: 46px; height: 46px; flex: none; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--kc) var(--tint), transparent); color: color-mix(in srgb, var(--kc) 45%, var(--ink)); }
 .tile svg { width: 22px; height: 22px; }
 
@@ -249,14 +253,24 @@ a { color: var(--link); }
 @media (max-width: 640px) { .wgrid.mini .srun { padding: 0 4px; } .srun.tight .bed { display: none; } }
 .wgrid.mini .wplace .bar.cont .lbl { visibility: hidden; }
 @media (max-width: 640px) { .wgrid.mini .wbk .tm { font-size: 9.5px; } .wgrid.mini .wbk.tblk { padding-inline: 3px; font-size: 10.5px; } }
+/* Below a wide window the week's columns can't hold a whole time and a whole tag side by side. */
+@media (max-width: 1240px) { .wgrid .tag .full { display: none; } .wgrid .pill.tag .brief { display: inline; } .wgrid .pill.tag svg { display: none; } }
+.wbk.pair .tag .full { display: none; } .wbk.pair .pill.tag .brief { display: inline; } .wbk.pair .pill.tag svg { display: none; }
+@media (max-width: 680px) {
+  .hblock.pair .tag .full { display: none; } .hblock.pair .pill.tag .brief { display: inline; } .hblock.pair .pill.tag svg { display: none; }
+  /* A phone's column is about 35px: the tag runs almost to the block's edges. */
+  .wgrid .wbk .pill.tag { font-size: 8.5px; letter-spacing: -.02em; padding: 0 2px; margin-inline: -2px; }
+}
 /* Home's phone columns only have room for when it starts. */
 .tm-start { display: none; }
+@media (max-width: 1000px) { .wbk .tm-all { display: none; } .wbk .tm-start { display: inline; } }
 @media (max-width: 640px) { .wgrid.mini .tm-all { display: none; } .wgrid.mini .tm-start { display: inline; } .mstay .bed { display: none; } .mstay { margin: 0 3px; } }
 /* A timed booking on the week's timeline, placed by its hour. */
 .wgrid .wbk.tblk { position: absolute; margin: 0; display: flex; flex-direction: column; overflow: hidden; padding: 2px 5px; z-index: 1; line-height: var(--line-h); }
 .wgrid .wbk.tblk:hover { z-index: 2; }
-.wbk.tblk.short { padding-block: 0; justify-content: center; }
-.wbk.tblk.short .n { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wgrid .wbk.tblk.short { padding-block: 0; flex-direction: row; align-items: center; gap: 4px; }
+.wbk.tblk.short .tag { align-self: center; }
+.wbk.tblk.short .n { flex: 1 1 0; min-width: 0; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wbk.tblk.short .n .tm { display: inline; }
 @media (min-width: 640px) {
   .wplace .bar.cont { padding-inline: 0; }
@@ -267,6 +281,9 @@ a { color: var(--link); }
 /* Opaque, so the hour lines don't run behind the text. */
 .wbk { display: block; text-align: left; border: 0; margin: 2px 4px 0; width: calc(100% - 8px); padding: 4px 6px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--kc) var(--ev-fill), var(--surface)); color: var(--ev-ink); font-size: 11.5px; line-height: 1.3; }
 .wbk .tm { display: block; flex: none; font-size: 10px; line-height: 12px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--ev-time); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tmrow { display: flex; align-items: center; gap: 5px; flex: none; min-width: 0; }
+.tmrow .tm { min-width: 0; flex: 0 1 auto !important; }
+.wbk .tag { align-self: flex-start; }
 .wbk .n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); flex: none; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
 
 /* Day view: a dated heading, then that day's cards under it */
@@ -313,9 +330,16 @@ a { color: var(--link); }
 .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: var(--r-sm); white-space: nowrap; }
 .pill::first-letter { text-transform: uppercase; }
 .pill.idea { background: var(--soft); color: var(--ink); }
-.pill.planned, .pill.todo { background: var(--warn); color: var(--tint-ink); }
+.pill.planned { background: var(--warn); color: var(--tint-ink); }
 .pill.booked { background: var(--good); color: var(--tint-ink); }
-.pill.review { background: var(--bad); color: var(--tint-ink); }
+/* A booking's status tag: ink, not a hue, since hues are the categories. Solid means there's something left to do. */
+.pill.tag { display: inline-flex; align-items: center; gap: 4px; flex: none; background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent); }
+.pill.tag.tag-todo { background: var(--ink); color: var(--surface); box-shadow: none; }
+.pill.tag.tag-review { background: var(--alert); color: var(--surface); box-shadow: none; }
+.pill.tag svg { width: 11px; height: 11px; flex: none; }
+.pill.tag .brief { display: none; }
+.pill.tag.small { gap: 2px; font-size: 10px; line-height: 14px; height: 14px; padding: 0 4px; font-weight: 600; border-radius: 3px; }
+.pill.tag.small svg { width: 8px; height: 8px; }
 .empty { color: var(--ink); padding: 18px 6px; font-size: 13.5px; }
 .empty strong { color: var(--ink); }
 
@@ -733,6 +757,7 @@ span.avatar:hover { opacity: 1; }
 .peek-bk { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--ev-plain); }
 .peek-bk .tile { width: 30px; height: 30px; border-radius: 8px; }
 .peek-bk .tile svg { width: 15px; height: 15px; }
+.peek-bk .tag { margin-left: auto; }
 .peek-bk .n { display: flex; flex-direction: column; min-width: 0; }
 /* Names in full here: this card is where a name cut short on the calendar can be read. */
 .peek-bk .ttl { font-weight: 600; font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; }
@@ -751,8 +776,8 @@ span.avatar:hover { opacity: 1; }
 .dstays { display: flex; gap: 6px; }
 .dstays > .dstay { flex: 1 1 0; min-width: 0; }
 .dstays.many .ttl, .dstays.many .sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 560px) { .dstays.many .tile { display: none; } .dstays.many > .dstay { grid-template-columns: minmax(0, 1fr); padding-left: 10px; } .dtabs .atrip { padding: 6px 10px; } }
-.dstay { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; width: 100%; border: 0; border-radius: var(--r-md); padding: 5px 12px 5px 6px; background: color-mix(in srgb, var(--kc) var(--ev-fill), transparent); color: var(--ev-ink); }
+@media (max-width: 560px) { .dstays.many .tile { display: none; } .dstays.many > .dstay { grid-template-columns: minmax(0, 1fr) auto; padding-left: 10px; } .dtabs .atrip { padding: 6px 10px; } }
+.dstay { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; width: 100%; border: 0; border-radius: var(--r-md); padding: 5px 12px 5px 6px; background: color-mix(in srgb, var(--kc) var(--ev-fill), transparent); color: var(--ev-ink); }
 .dstay:hover { background: color-mix(in srgb, var(--kc) var(--ev-hover), transparent); }
 .dstay.out { opacity: .8; }
 .dstay .tile { width: 36px; height: 36px; border-radius: 9px; --kc: inherit; color: var(--ev-ink); }
@@ -770,7 +795,8 @@ span.avatar:hover { opacity: 1; }
 .hblock .tm { flex: none; font-weight: 400; font-size: 11px; line-height: 15px; font-variant-numeric: tabular-nums; color: var(--ev-time); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hblock .ttl { flex: none; font-size: 12.5px; line-height: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hblock .sub { flex: none; color: var(--ev-time); font-size: 11px; line-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hblock.short { padding-block: 0; justify-content: center; }
+.hblock.short { padding-block: 0; flex-direction: row; justify-content: flex-start; align-items: center; gap: 6px; }
+.hblock.short .ttl { flex: 0 1 auto; min-width: 0; }
 .hblock:not(.short) .ttl { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); overflow-wrap: anywhere; }
 .hblock.cut-top { border-top-left-radius: 0; border-top-right-radius: 0; }
 .hblock.cut-bot { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
@@ -855,6 +881,7 @@ span.avatar:hover { opacity: 1; }
 .psheet .cellrow .bk:not(:only-of-type) { flex: 1 1 0; }
 .psheet .bk::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--warn); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 25%, transparent); }
 .psheet .bk.booked::before { background: var(--good); }
+.psheet .bk.walkin::before { background: var(--surface); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 55%, transparent); }
 .psheet .add { flex: 1 0 44px; font-size: 14px; }
 .psheet .add.more { flex: 0 0 26px; text-align: center; padding: 5px 0; }
 .psheet .add.more:focus { flex: 1 0 110px; text-align: left; padding: 5px 6px; }

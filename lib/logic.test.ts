@@ -11,7 +11,8 @@ import {
   mergeStays,
   shortStay,
   runOf,
-  stayHues,
+  isSettled,
+  titleWithStatus,
   stayLanes,
   bookingsOn,
   bookingWhen,
@@ -577,23 +578,27 @@ describe("mergeStays", () => {
     ]);
     expect(a.end_date).toBe("2027-01-02");
   });
+  it("is still to book if any part of it is", () => {
+    const night = (id: string, date: string, end_date: string, status: "booked" | "todo") => ({ ...st(id, "The Standard", date, end_date), status });
+    const [one] = mergeStays([night("a", "2027-01-01", "2027-01-02", "booked"), night("b", "2027-01-02", "2027-01-03", "todo"), night("c", "2027-01-03", "2027-01-04", "booked")]);
+    expect(one).toMatchObject({ id: "a", end_date: "2027-01-04", status: "todo" });
+  });
   it("keeps stays apart when there is a gap or a different hotel", () => {
     const list = [st("a", "The Standard", "2027-01-01", "2027-01-02"), st("b", "The Standard", "2027-01-03", "2027-01-04"), st("c", "Other", "2027-01-04", "2027-01-05")];
     expect(mergeStays(list)).toBe(list);
   });
 });
 
-describe("stayHues", () => {
-  const st = (id: string, title: string, date: string, end_date: string) => ({ id, type: "stay" as const, title, date, end_date });
-  it("gives each hotel its own shade, and the same one when you go back", () => {
-    const h = stayHues([st("a", "Flat", "2027-01-01", "2027-01-05"), st("b", "Hyatt", "2027-01-05", "2027-01-07"), st("c", "Flat — again", "2027-01-07", "2027-01-09")]);
-    expect(h.get("a")).not.toBe(h.get("b"));
-    expect(h.get("c")).toBe(h.get("a"));
+describe("booking status", () => {
+  it("counts a walk-in as nothing left to do, but not as money spent", () => {
+    expect((["booked", "walkin", "todo", "review"] as const).filter((status) => isSettled({ status }))).toEqual(["booked", "walkin"]);
+    const kiln = { type: "food", cost: 40, status: "walkin", counts_in_budget: true } as Booking;
+    expect(budgetSummary([kiln], 100)).toMatchObject({ spent: 0, planned: 40 });
   });
-  it("never matches a stay it overlaps, however many hotels there are", () => {
-    const trips = Array.from({ length: 12 }, (_, i) => st(`w${i}`, `Hotel ${i}`, `2027-02-${String(i * 2 + 1).padStart(2, "0")}`, `2027-02-${String(i * 2 + 2).padStart(2, "0")}`));
-    const h = stayHues([st("flat", "Flat", "2027-01-01", "2027-03-15"), ...trips]);
-    for (const t of trips) expect(h.get(t.id)).not.toBe(h.get("flat"));
+  it("says it after the name unless it's booked", () => {
+    expect(titleWithStatus({ title: "Kiln", status: "booked" })).toBe("Kiln");
+    expect(titleWithStatus({ title: "Kiln", status: "walkin" })).toBe("Kiln (walk-in)");
+    expect(titleWithStatus({ title: "Kiln", status: "todo" })).toBe("Kiln (need to book)");
   });
 });
 

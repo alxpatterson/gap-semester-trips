@@ -18,9 +18,11 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   DOWS,
   fmtMonthDay,
+  isSettled,
   parseMonthDay,
   scheduleDays,
   SHEET_COLUMNS,
+  titleWithStatus,
   tripEnd,
   weekday,
   type PlanRange,
@@ -186,7 +188,7 @@ export function PlanSheet({
         {editing ? (
           <span className="hint">Editing. Nothing is saved until you confirm. Dates are month/day, like 1/14.</span>
         ) : (
-          <span className="hint">Green dot booked, amber to book.</span>
+          <span className="hint">Green dot booked, hollow walk-in, amber to book.</span>
         )}
         {canEdit && !editing && mode === "trips" && (
           <button className="btn small pencil" onClick={() => setEditing(true)} aria-label="Edit the plan" title="Edit the plan">
@@ -235,7 +237,7 @@ export function PlanSheet({
                   // Anywhere on the row opens the trip, except the bookings in it, which open themselves.
                   onClick={editing ? undefined : (e) => !(e.target as HTMLElement).closest("button, a, input, select") && onTrip(t.id)}
                 >
-                  <td className={`c-trip k-${t.kind}`}>
+                  <td className="c-trip">
                     <div className="tcell">
                       {on ? (
                         <input aria-label="Trip" className={dirty(t, "title") ? "dirty" : ""} value={d.title} maxLength={80} onChange={(e) => edit(t, "title", e.target.value)} />
@@ -344,13 +346,13 @@ export function PlanSheet({
   );
 }
 
-/** Several bookings as one button that opens them all as a list. Green only once every one is booked. */
+/** Several bookings as one button that opens them all as a list. Green only once none is left to book. */
 function BookingGroup({ bookings, onOpen }: { bookings: Booking[]; onOpen: () => void }) {
-  const booked = bookings.every((b) => b.status === "booked");
+  const booked = bookings.every(isSettled);
   return (
     <button
       className={`bk ${booked ? "booked" : ""}`}
-      title={bookings.map((b) => (b.status === "booked" ? b.title : `${b.title} (not booked yet)`)).join("\n")}
+      title={bookings.map((b) => titleWithStatus(b)).join("\n")}
       onClick={onOpen}
     >
       {bookings.length} bookings
@@ -393,7 +395,7 @@ function BookingCell({
           <BookingGroup bookings={sorted} onOpen={() => onBookings(sorted.map((b) => b.id))} />
         ) : (
           sorted.map((b) => (
-            <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
+            <button key={b.id} className={`bk ${b.status}`} title={titleWithStatus(b)} onClick={() => onBooking(b.id)}>
               {b.title}
             </button>
           ))
@@ -503,7 +505,7 @@ function DaysTable({
     <td className="c-book">
       <div className="cellrow">
         {list.map((b) => (
-          <button key={b.id} className={`bk ${b.status}`} title={b.status === "booked" ? b.title : `${b.title} (not booked yet)`} onClick={() => onBooking(b.id)}>
+          <button key={b.id} className={`bk ${b.status}`} title={titleWithStatus(b)} onClick={() => onBooking(b.id)}>
             {time && b.time ? `${b.time} ` : ""}
             {b.title}
           </button>

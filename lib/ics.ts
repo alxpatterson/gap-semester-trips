@@ -60,10 +60,10 @@ export const icsLocal = (date: string, h: number, m: number) =>
 /** Stable and unique: the row id already is, within its plan. */
 export const uid = (kind: "trip" | "booking", id: string, planId: string) => `${kind}-${id}.${planId}@trip-planner`;
 
-const STATUS: Record<Booking["status"], string> = { booked: "CONFIRMED", todo: "TENTATIVE", review: "TENTATIVE" };
+const STATUS: Record<Booking["status"], string> = { booked: "CONFIRMED", walkin: "CONFIRMED", todo: "TENTATIVE", review: "TENTATIVE" };
 
 /** Unbooked things say so in the title, since a calendar shows nothing else about them. */
-const PREFIX: Record<Booking["status"], string> = { booked: "", todo: "To book: ", review: "Check: " };
+const PREFIX: Record<Booking["status"], string> = { booked: "", walkin: "Walk-in: ", todo: "To book: ", review: "Check: " };
 
 type Line = [string, string];
 

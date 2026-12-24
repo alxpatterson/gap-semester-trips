@@ -201,8 +201,9 @@ export function BookingForm({
         <label>
           Status
           <select id="bf-status" name="status" defaultValue={booking?.status ?? "todo"}>
-            <option value="todo">To book</option>
+            <option value="todo">Need to book</option>
             <option value="booked">Booked</option>
+            <option value="walkin">Walk-in</option>
             <option value="review">Needs review</option>
           </select>
         </label>

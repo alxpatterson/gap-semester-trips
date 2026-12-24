@@ -62,7 +62,7 @@ export default function Bookings({
       </div>
       <div className="bk-head">
         <div className="tabs seg" role="group" aria-label="Filter by status">
-          {([["all", "Any status"], ["booked", "Booked"], ["todo", "To book"]] as [StatusFilter, string][]).map(([k, label]) => (
+          {([["all", "Any status"], ["booked", "Booked"], ["walkin", "Walk-in"], ["todo", "Need to book"]] as [StatusFilter, string][]).map(([k, label]) => (
             <button key={k} aria-pressed={status === k} onClick={() => onStatus(k)}>
               {label}
             </button>

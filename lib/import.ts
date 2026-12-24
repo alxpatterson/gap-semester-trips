@@ -224,7 +224,7 @@ export function readImport(text: string, have: { trips: Trip[]; bookings: Bookin
     out.bookings.push({
       title,
       type,
-      status: /^(booked|confirmed|paid|yes)$/i.test(r.status) ? "booked" : "todo",
+      status: /^(booked|confirmed|paid|yes)$/i.test(r.status) ? "booked" : /^walk[- ]?ins?$/i.test(r.status) ? "walkin" : "todo",
       date: start,
       end_date: end,
       time: clock(r.time),
@@ -277,7 +277,7 @@ One row for each trip, and one row for each booking or plan within it.
 - Start date, End date: YYYY-MM-DD, always with the year. For a stay, check-in and check-out. For a journey, the end date only if it arrives on a later day.
 - Start time, End time: 24-hour, such as 18:10. For a journey, departure and arrival, each in local time.
 - Place: city and country, such as "Rome, Italy". Always fill this in on a trip row.
-- Status: for a trip, idea, planned or booked. For anything else, booked if it is confirmed or paid, otherwise "to book".
+- Status: for a trip, idea, planned or booked. For anything else, booked if it is confirmed or paid, "walk-in" if it takes no reservations, otherwise "to book".
 - Cost: my own share as a plain number in ${currency}. If the price is in another currency, leave Cost blank and put the price in Notes.
 - Provider, Confirmation, Link: the airline, hotel or company, the confirmation code, and the web address.
 - Notes: anything useful that fits nowhere else.

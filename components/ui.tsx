@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { categoryOf } from "@/lib/logic";
+import { BOOKING_STATUSES, categoryOf } from "@/lib/logic";
 import { bookingIcs, icsFileName } from "@/lib/ics";
-import type { Booking, BookingType, Profile, Trip } from "@/lib/types";
+import type { Booking, BookingStatus, BookingType, Profile, Trip } from "@/lib/types";
 
 /** `back`, when given, puts an arrow before the title that returns to where this sheet was opened from. */
 export function Sheet({
@@ -140,10 +140,30 @@ export function AddToCalendar({ booking, trip, toast }: { booking: Booking; trip
   );
 }
 
-export function BookingPill({ status }: { status: Booking["status"] }) {
-  if (status === "booked") return <span className="pill booked">Booked</span>;
-  if (status === "review") return <span className="pill review">Check</span>;
-  return <span className="pill todo">To book</span>;
+/**
+ * What's left to do about a booking. In ink rather than a hue, because a colour means a category:
+ * solid for something still to book, an outline once there's nothing left to do.
+ * `small` is the calendar's, which shortens itself in a narrow week.
+ */
+export function BookingPill({ status, small }: { status: BookingStatus; small?: boolean }) {
+  const { label, short } = BOOKING_STATUSES[status];
+  return (
+    <span className={`pill tag tag-${status} ${small ? "small" : ""}`}>
+      {status === "booked" && (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
+      {small && short !== label ? (
+        <>
+          <span className="full">{label}</span>
+          <span className="brief">{short}</span>
+        </>
+      ) : (
+        label
+      )}
+    </span>
+  );
 }
 
 /** A square icon tile, coloured by the booking's category — the anchor on every booking row. */
@@ -159,11 +179,14 @@ const ICONS: Record<BookingType, string> = {
   other: "M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11ZM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z",
 };
 
-/** The bed on its own, small and in the text colour: marks where you sleep in the calendar's stay row. */
-export function BedIcon() {
+/** Buildings, for a trip: the place you're in. */
+const TRIP_ICON = "M3 21h18M5 21V6l7-3v18M12 9h7v12M8.5 9v.01M8.5 13v.01M8.5 17v.01M15.5 13v.01M15.5 17v.01";
+
+/** The same icons on their own, small and in the text colour, for the calendar: a bed on a stay, a plane on a flight, buildings on a trip. */
+export function SmallIcon({ of }: { of: BookingType | "trip" }) {
   return (
-    <svg className="bed" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={ICONS.stay} />
+    <svg className={of === "stay" ? "ico bed" : "ico"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={of === "trip" ? TRIP_ICON : ICONS[of]} />
     </svg>
   );
 }

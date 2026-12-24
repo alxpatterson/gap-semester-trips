@@ -192,6 +192,8 @@ describe("booking events", () => {
 
   it("says in the title when something isn't booked yet", () => {
     expect(value(bookingEvent(booking({ status: "todo" }), undefined, PLAN, STAMP), "SUMMARY")).toBe("To book: Flight to Pisa");
+    expect(value(bookingEvent(booking({ status: "walkin", title: "Kiln" }), undefined, PLAN, STAMP), "SUMMARY")).toBe("Walk-in: Kiln");
+    expect(value(bookingEvent(booking({ status: "walkin" }), undefined, PLAN, STAMP), "STATUS")).toBe("CONFIRMED");
     expect(value(bookingEvent(booking({ status: "review" }), undefined, PLAN, STAMP), "SUMMARY")).toBe("Check: Flight to Pisa");
     expect(value(bookingEvent(booking({ status: "todo" }), undefined, PLAN, STAMP), "STATUS")).toBe("TENTATIVE");
     expect(value(bookingEvent(booking(), undefined, PLAN, STAMP), "STATUS")).toBe("CONFIRMED");
