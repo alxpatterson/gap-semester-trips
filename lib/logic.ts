@@ -19,18 +19,14 @@ export const BOOKING_TYPES: Record<BookingType, string> = {
   activity: "Event",
   other: "Other",
 };
-/** What a booking's tag says; `short` is for the week's narrow columns. */
-export const BOOKING_STATUSES: Record<BookingStatus, { label: string; short: string }> = {
-  booked: { label: "Booked", short: "Booked" },
-  walkin: { label: "Walk-in", short: "Walk-in" },
-  todo: { label: "Need to book", short: "To book" },
-  review: { label: "Check", short: "Check" },
-};
+export const BOOKING_STATUSES: Record<BookingStatus, string> = { booked: "Booked", walkin: "Walk-in", todo: "To book", review: "Needs review" };
 /** Nothing left to do: it's booked, or it takes no bookings. */
 export const isSettled = (b: Pick<Booking, "status">) => b.status === "booked" || b.status === "walkin";
 /** A booking's name for a tooltip, saying so when it isn't simply booked. */
 export const titleWithStatus = (b: Pick<Booking, "status" | "title">) =>
-  b.status === "booked" ? b.title : `${b.title} (${BOOKING_STATUSES[b.status].label.toLowerCase()})`;
+  b.status === "booked" ? b.title : `${b.title} (${BOOKING_STATUSES[b.status].toLowerCase()})`;
+/** Has to be booked ahead and isn't yet: a journey or a stay. The only thing that gets a tag; a meal or an event can wait. */
+export const mustBook = (b: Pick<Booking, "type" | "status">) => b.status === "todo" && (b.type === "stay" || JOURNEY_TYPES.includes(b.type));
 /** The types that go somewhere: they get an arrival time and count as a journey. */
 export const JOURNEY_TYPES: BookingType[] = ["flight", "train", "bus", "car", "boat"];
 

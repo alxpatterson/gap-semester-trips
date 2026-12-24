@@ -5,7 +5,7 @@ import { fmtDate, fmtRange, money, tripEnd } from "@/lib/logic";
 import { countryName, goalProgress, searchCountries, MARK_LABELS, MARKS, VISIT_LABELS, visitLabel, type CountryVisit, type VisitStatus } from "@/lib/places";
 import type { Booking, MarkKind, Trip } from "@/lib/types";
 import type { WorldMapProps } from "./WorldMap";
-import { BookingPill, TypeTile } from "./ui";
+import { StatusMark, TypeTile } from "./ui";
 
 /**
  * The Map tab: the world across the whole tab with every country a trip touches coloured in, a
@@ -368,7 +368,7 @@ export function CountryPopup({
                     {Number(b.cost) > 0 && ` · ${money(b.cost, currency)}`}
                   </span>
                 </span>
-                <BookingPill status={b.status} />
+                <StatusMark b={b} />
               </button>
             ))}
           </div>

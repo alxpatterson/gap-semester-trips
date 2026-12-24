@@ -6,7 +6,7 @@ import {
   BOOKING_TYPES,
   categoryOf,
   bookingsOn,
-  isSettled,
+  mustBook,
   titleWithStatus,
   daySchedule,
   blockTime,
@@ -42,7 +42,7 @@ import {
   type PlanRange,
 } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { BookingPill, SmallIcon, TypeTile } from "./ui";
+import { SmallIcon, StatusMark, TypeTile } from "./ui";
 
 
 /**
@@ -223,7 +223,7 @@ function StayName({ title }: { title: string }) {
       const icon = box.querySelector<SVGElement>(".bed")?.getBoundingClientRect().width ?? 0;
       const css = getComputedStyle(box);
       const room = box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - (icon ? icon + 4 : 0);
-      const tag = box.querySelector<HTMLElement>(".tag")?.offsetWidth ?? 0;
+      const tag = box.querySelector(".tag, .done")?.getBoundingClientRect().width ?? 0;
       setCut(ghost.offsetWidth > room - (tag ? tag + 4 : 0));
     };
     fit();
@@ -392,7 +392,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
                     .join(" · ")}
                 </span>
               </span>
-              <BookingPill status={b.status} small />
+              <StatusMark b={b} small />
             </div>
           ))}
         </div>
@@ -404,7 +404,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
             <span className="ttl">{b.title}</span>
             <span className="sub">{[clockRange(b) || BOOKING_TYPES[b.type], b.provider].filter(Boolean).join(" · ")}</span>
           </span>
-          <BookingPill status={b.status} small />
+          <StatusMark b={b} small />
         </div>
       ))}
       {!here.length && !items.length && !stays.length && <p className="anone">Nothing planned yet.</p>}
@@ -416,6 +416,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
 const MIN_HOUR = 15; // px per hour: only a very short window goes below this, and then the timeline scrolls
 // Line heights in px, matched in globals.css: a block shows only as many whole lines as its height holds.
 const WEEK_TIME = 12;
+const WEEK_CHECK = 11;
 const WEEK_TAG = 15; // the tag, or the line it shares with the time
 const DAY_TITLE = 16;
 const DAY_SUB = 15;
@@ -553,7 +554,7 @@ function DayView({
                 <span className="ttl">{b.title}</span>
                 <span className="sub">{[...when, b.provider].filter(Boolean).join(" · ")}</span>
               </span>
-              <BookingPill status={b.status} small />
+              <StatusMark b={b} small />
             </button>
           );
         })}</div>}
@@ -592,11 +593,11 @@ function DayView({
                     {short && <span className="tm">, {when}</span>}
                   </span>
                   {short ? (
-                    <BookingPill status={b.status} small />
+                    <StatusMark b={b} small />
                   ) : (
                     <span className="tmrow">
                       <span className="tm">{when}</span>
-                      <BookingPill status={b.status} small />
+                      <StatusMark b={b} small />
                     </span>
                   )}
                   {!short && showSub && <span className="sub">{sub}</span>}
@@ -743,8 +744,7 @@ function WeekGrid({
                           <span className="slbl">
                             <SmallIcon of="stay" />
                             <StayName title={b.title} />
-                            {/* Only when there's something to do, and room to say it. */}
-                            {!isSettled(b) && n >= (narrow ? 2.5 : 1) && <BookingPill status={b.status} small />}
+                            {(b.status === "booked" ? n >= 1 : n >= (narrow ? 2.5 : 1)) && <StatusMark b={b} small />}
                           </span>
                         </span>
                       );
@@ -778,19 +778,23 @@ function WeekGrid({
               // Home's columns on a phone are too narrow for a start and an end.
               const starts = blk.fromBefore ? when : (guessed ? "≈ " : "") + clockRange({ time: hhmm(start), arrive_time: "" });
               const room = h - 6; // less the gap below the block and its padding
-              const short = room < line + (narrow ? WEEK_TIME : WEEK_TAG);
+              const due = mustBook(b);
+              const short = room < line + (due && !narrow ? WEEK_TAG : WEEK_TIME);
               // The tag shares the time's line where the column is wide enough. On a phone, or beside another
-              // booking, it takes a line of its own if there's one to spare; if not, anything not booked takes the
-              // time's, since where the block stands says the time already. Side by side on a phone, or three
+              // booking, it takes a line of its own if there's one to spare; if not, it takes the time's,
+              // since where the block stands says the time already. Side by side on a phone, or three
               // abreast, there's no width for one at all.
-              const own = (narrow ? cols === 1 : cols === 2) && !short;
+              const own = due && (narrow ? cols === 1 : cols === 2) && !short;
               const fits = own && room >= line + WEEK_TIME + WEEK_TAG;
-              const swap = own && !fits && b.status !== "booked" && room >= line + WEEK_TAG;
-              const beside = !narrow && cols === 1;
+              const swap = own && !fits && room >= line + WEEK_TAG;
+              const beside = due && !narrow && cols === 1;
               const showTime = !!when && !short && !swap;
               const under = short ? 0 : beside ? WEEK_TAG : (showTime ? WEEK_TIME : 0) + (fits || swap ? WEEK_TAG : 0);
-              const lines = Math.max(1, Math.floor((room - under) / line));
-              const tag = <BookingPill status={b.status} small />;
+              // A check is small enough to follow the time, but on a phone it goes under it when there's room.
+              const booked = b.status === "booked";
+              const checkUnder = booked && narrow && !short && room >= line + WEEK_TIME + WEEK_CHECK;
+              const lines = Math.max(1, Math.floor((room - under - (checkUnder ? WEEK_CHECK : 0)) / line));
+              const tag = <StatusMark b={b} small />;
               return (
                 <button
                   key={b.id}
@@ -813,10 +817,10 @@ function WeekGrid({
                           <span className="tm-start">{starts}</span>
                         </span>
                       )}
-                      {beside && tag}
+                      {(beside || (booked && !checkUnder)) && tag}
                     </span>
                   )}
-                  {(fits || swap || (short && beside && b.status !== "booked")) && tag}
+                  {(fits || swap || checkUnder || (short && (beside || booked))) && tag}
                 </button>
               );
             })}

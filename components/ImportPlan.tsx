@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { fmtDate, fmtRange, money, timeSpan, type PlanRange } from "@/lib/logic";
 import { importPrompt, readImport, templateCsv, widenedRange, type Imported } from "@/lib/import";
 import type { Booking, Plan, Trip } from "@/lib/types";
-import { BookingPill, TypeTile } from "./ui";
+import { StatusMark, TypeTile } from "./ui";
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
@@ -112,7 +112,7 @@ export default function ImportPlan({
                         {[b.date ? fmtRange(b.date, b.end_date) : "No date", timeSpan(b), b.cost ? money(b.cost, currency) : ""].filter(Boolean).join(" · ")}
                       </span>
                     </span>
-                    <BookingPill status={b.status} />
+                    <StatusMark b={b} />
                   </li>
                 ))}
               </ul>

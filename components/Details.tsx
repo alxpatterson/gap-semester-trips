@@ -1,8 +1,8 @@
 "use client";
 
-import { BOOKING_TYPES, bookingWhen, dayNum, fmtDate, fmtRange, KINDS, money, timeSpan, tripBookingGroups, tripEnd } from "@/lib/logic";
+import { BOOKING_STATUSES, BOOKING_TYPES, bookingWhen, dayNum, fmtDate, fmtRange, KINDS, money, timeSpan, tripBookingGroups, tripEnd } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { AddToCalendar, BookingPill, CopyCode, DeleteButton, TypeTile } from "./ui";
+import { AddToCalendar, CopyCode, DeleteButton, StatusMark, TypeTile } from "./ui";
 
 /** Bookings as tappable rows: under a trip, and in the list the Home plan opens for food & events. */
 export function BookingRows({ items, onOpen, who }: { items: Booking[]; onOpen: (id: string) => void; who?: (bookingId: string) => string[] }) {
@@ -18,7 +18,7 @@ export function BookingRows({ items, onOpen, who }: { items: Booking[]; onOpen: 
               <span className="sub">{[b.date ? fmtDate(b.date) : "No date", timeSpan(b), BOOKING_TYPES[b.type]].filter(Boolean).join(" · ")}</span>
               {people && <span className="sub">{people.length ? people.join(", ") : "Nobody marked on it yet"}</span>}
             </span>
-            <BookingPill status={b.status} />
+            <StatusMark b={b} />
           </button>
         );
       })}
@@ -169,7 +169,7 @@ export function BookingDetail({
         )}
         <dt>Status</dt>
         <dd>
-          <BookingPill status={b.status} />
+          {BOOKING_STATUSES[b.status]}
         </dd>
         {safeLink && (
           <>

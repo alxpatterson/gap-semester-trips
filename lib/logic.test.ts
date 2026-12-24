@@ -12,6 +12,7 @@ import {
   shortStay,
   runOf,
   isSettled,
+  mustBook,
   titleWithStatus,
   stayLanes,
   bookingsOn,
@@ -595,10 +596,16 @@ describe("booking status", () => {
     const kiln = { type: "food", cost: 40, status: "walkin", counts_in_budget: true } as Booking;
     expect(budgetSummary([kiln], 100)).toMatchObject({ spent: 0, planned: 40 });
   });
+  it("tags only a journey or a stay that isn't booked", () => {
+    const tagged = (type: Booking["type"], status: Booking["status"]) => mustBook({ type, status });
+    for (const t of ["train", "flight", "bus", "car", "boat", "stay"] as const) expect(tagged(t, "todo")).toBe(true);
+    for (const t of ["food", "activity", "other"] as const) expect(tagged(t, "todo")).toBe(false);
+    for (const s of ["booked", "walkin", "review"] as const) expect(tagged("train", s)).toBe(false);
+  });
   it("says it after the name unless it's booked", () => {
     expect(titleWithStatus({ title: "Kiln", status: "booked" })).toBe("Kiln");
     expect(titleWithStatus({ title: "Kiln", status: "walkin" })).toBe("Kiln (walk-in)");
-    expect(titleWithStatus({ title: "Kiln", status: "todo" })).toBe("Kiln (need to book)");
+    expect(titleWithStatus({ title: "Kiln", status: "todo" })).toBe("Kiln (to book)");
   });
 });
 

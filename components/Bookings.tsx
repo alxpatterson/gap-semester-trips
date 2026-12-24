@@ -1,8 +1,8 @@
 "use client";
 
-import { BOOKING_TYPES, CATEGORIES, categoryOf, fmtRange, money, MONTHS_LONG, nights, timeSpan } from "@/lib/logic";
+import { BOOKING_TYPES, CATEGORIES, categoryOf, fmtRange, money, MONTHS_LONG, mustBook, nights, timeSpan } from "@/lib/logic";
 import type { Booking, BookingStatus, Category, Trip } from "@/lib/types";
-import { BookingPill, CopyCode, TypeTile } from "./ui";
+import { CopyCode, StatusMark, TypeTile } from "./ui";
 
 export type StatusFilter = "all" | Exclude<BookingStatus, "review">;
 export type CategoryFilter = "all" | Category;
@@ -62,7 +62,7 @@ export default function Bookings({
       </div>
       <div className="bk-head">
         <div className="tabs seg" role="group" aria-label="Filter by status">
-          {([["all", "Any status"], ["booked", "Booked"], ["walkin", "Walk-in"], ["todo", "Need to book"]] as [StatusFilter, string][]).map(([k, label]) => (
+          {([["all", "Any status"], ["booked", "Booked"], ["walkin", "Walk-in"], ["todo", "To book"]] as [StatusFilter, string][]).map(([k, label]) => (
             <button key={k} aria-pressed={status === k} onClick={() => onStatus(k)}>
               {label}
             </button>
@@ -110,11 +110,11 @@ export default function Bookings({
                     <span className="meta">{top}</span>
                     <span className="meta">{bottom}</span>
                   </div>
-                  <div className="side">
-                    <BookingPill status={b.status} />
+                  {(mustBook(b) || b.status === "booked" || b.confirmation || Number(b.cost) > 0) && <div className="side">
+                    <StatusMark b={b} />
                     {b.confirmation && <CopyCode code={b.confirmation} toast={toast} />}
                     {Number(b.cost) > 0 && <span className="cost">{money(b.cost, currency)}</span>}
-                  </div>
+                  </div>}
                 </div>
               );
             })}

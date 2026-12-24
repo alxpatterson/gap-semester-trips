@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BOOKING_STATUSES, categoryOf } from "@/lib/logic";
+import { categoryOf, mustBook } from "@/lib/logic";
 import { bookingIcs, icsFileName } from "@/lib/ics";
-import type { Booking, BookingStatus, BookingType, Profile, Trip } from "@/lib/types";
+import type { Booking, BookingType, Profile, Trip } from "@/lib/types";
 
 /** `back`, when given, puts an arrow before the title that returns to where this sheet was opened from. */
 export function Sheet({
@@ -140,29 +140,14 @@ export function AddToCalendar({ booking, trip, toast }: { booking: Booking; trip
   );
 }
 
-/**
- * What's left to do about a booking. In ink rather than a hue, because a colour means a category:
- * solid for something still to book, an outline once there's nothing left to do.
- * `small` is the calendar's, which shortens itself in a narrow week.
- */
-export function BookingPill({ status, small }: { status: BookingStatus; small?: boolean }) {
-  const { label, short } = BOOKING_STATUSES[status];
+/** A check once it's booked; "To book" on a journey or a stay that isn't yet; nothing on anything else. In ink, because a hue means a category. */
+export function StatusMark({ b, small }: { b: Pick<Booking, "type" | "status">; small?: boolean }) {
+  if (mustBook(b)) return <span className={`pill tag ${small ? "small" : ""}`}>To book</span>;
+  if (b.status !== "booked") return null;
   return (
-    <span className={`pill tag tag-${status} ${small ? "small" : ""}`}>
-      {status === "booked" && (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
-      )}
-      {small && short !== label ? (
-        <>
-          <span className="full">{label}</span>
-          <span className="brief">{short}</span>
-        </>
-      ) : (
-        label
-      )}
-    </span>
+    <svg className={`done ${small ? "small" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" role="img" aria-label="Booked">
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
   );
 }
 

@@ -253,11 +253,7 @@ a { color: var(--link); }
 @media (max-width: 640px) { .wgrid.mini .srun { padding: 0 4px; } .srun.tight .bed { display: none; } }
 .wgrid.mini .wplace .bar.cont .lbl { visibility: hidden; }
 @media (max-width: 640px) { .wgrid.mini .wbk .tm { font-size: 9.5px; } .wgrid.mini .wbk.tblk { padding-inline: 3px; font-size: 10.5px; } }
-/* Below a wide window the week's columns can't hold a whole time and a whole tag side by side. */
-@media (max-width: 1240px) { .wgrid .tag .full { display: none; } .wgrid .pill.tag .brief { display: inline; } .wgrid .pill.tag svg { display: none; } }
-.wbk.pair .tag .full { display: none; } .wbk.pair .pill.tag .brief { display: inline; } .wbk.pair .pill.tag svg { display: none; }
 @media (max-width: 680px) {
-  .hblock.pair .tag .full { display: none; } .hblock.pair .pill.tag .brief { display: inline; } .hblock.pair .pill.tag svg { display: none; }
   /* A phone's column is about 35px: the tag runs almost to the block's edges. */
   .wgrid .wbk .pill.tag { font-size: 8.5px; letter-spacing: -.02em; padding: 0 2px; margin-inline: -2px; }
 }
@@ -332,14 +328,12 @@ a { color: var(--link); }
 .pill.idea { background: var(--soft); color: var(--ink); }
 .pill.planned { background: var(--warn); color: var(--tint-ink); }
 .pill.booked { background: var(--good); color: var(--tint-ink); }
-/* A booking's status tag: ink, not a hue, since hues are the categories. Solid means there's something left to do. */
-.pill.tag { display: inline-flex; align-items: center; gap: 4px; flex: none; background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent); }
-.pill.tag.tag-todo { background: var(--ink); color: var(--surface); box-shadow: none; }
-.pill.tag.tag-review { background: var(--alert); color: var(--surface); box-shadow: none; }
-.pill.tag svg { width: 11px; height: 11px; flex: none; }
-.pill.tag .brief { display: none; }
-.pill.tag.small { gap: 2px; font-size: 10px; line-height: 14px; height: 14px; padding: 0 4px; font-weight: 600; border-radius: 3px; }
-.pill.tag.small svg { width: 8px; height: 8px; }
+/* "To book", the one tag a booking can have: ink, not a hue, since hues are the categories. */
+.pill.tag { flex: none; background: var(--ink); color: var(--surface); }
+.done { width: 18px; height: 18px; flex: none; color: var(--ink); }
+.done.small { width: 11px; height: 11px; }
+.peek-bk .done { margin-left: auto; }
+.pill.tag.small { font-size: 10px; line-height: 14px; height: 14px; padding: 0 4px; font-weight: 600; border-radius: 3px; }
 .empty { color: var(--ink); padding: 18px 6px; font-size: 13.5px; }
 .empty strong { color: var(--ink); }
 
@@ -363,7 +357,7 @@ a { color: var(--link); }
 .ticket .side::before, .ticket .side::after { content: ""; position: absolute; left: -8.5px; width: 16px; height: 16px; border-radius: 50%; background: var(--bg); }
 .ticket .side::before { top: -8px; }
 .ticket .side::after { bottom: -8px; }
-.ticket .cost { font-family: var(--display); font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ticket .cost { margin-left: auto; font-family: var(--display); font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .code { font-family: var(--mono); font-size: 12.5px; letter-spacing: .06em; border: 1px dashed var(--line); background: transparent; border-radius: var(--r-sm); padding: 3px 8px; }
 .code:hover { border-color: var(--ink); }
 @media (max-width: 560px) {
