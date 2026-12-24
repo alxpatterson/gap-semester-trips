@@ -9,6 +9,7 @@ import {
   clockRange,
   clockUntil,
   mergeStays,
+  shortStay,
   runOf,
   stayHues,
   stayLanes,
@@ -550,6 +551,18 @@ describe("dayStops", () => {
   });
 });
 
+
+describe("shortStay", () => {
+  it("drops the word for the kind of place, not the name", () => {
+    expect(shortStay("Hôtel de la Paix")).toBe("Paix");
+    expect(shortStay("Ho\u0302tel Les Deux Gares")).toBe("Les Deux Gares");
+    expect(shortStay("Hotel de l'Europe")).toBe("Europe");
+    expect(shortStay("Airbnb in Trastevere")).toBe("Trastevere");
+  });
+  it("leaves other names alone", () => {
+    for (const t of ["The Standard, London", "Hotel", "Hotelito Azul", "Hoxton"]) expect(shortStay(t)).toBe(t);
+  });
+});
 
 describe("mergeStays", () => {
   const st = (id: string, title: string, date: string, end_date: string, provider = "Hyatt") => ({ id, type: "stay" as const, title, provider, date, end_date });

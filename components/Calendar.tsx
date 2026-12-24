@@ -30,6 +30,7 @@ import {
   nights,
   rangeMonths,
   shiftAnchor,
+  shortStay,
   clockRange,
   tripsOn,
   tripEnd,
@@ -171,6 +172,35 @@ function useDayPeek() {
     onPointerDownCapture: hide,
   };
   return { peek, bind };
+}
+
+/** A stay's name in a narrow space: all of it if it fits, else without the "Hôtel" in front, so the part that gets cut isn't the part that matters. */
+function StayName({ title }: { title: string }) {
+  const el = useRef<HTMLSpanElement>(null);
+  const [cut, setCut] = useState(false);
+  useLayoutEffect(() => {
+    const lbl = el.current;
+    const box = lbl?.closest(".srun, .mstay");
+    if (!lbl || !box) return;
+    const ghost = lbl.querySelector<HTMLElement>(".ghost")!;
+    const fit = () => {
+      const icon = box.querySelector<SVGElement>(".bed")?.getBoundingClientRect().width ?? 0;
+      const css = getComputedStyle(box);
+      const room = box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) - (icon ? icon + 4 : 0);
+      setCut(ghost.offsetWidth > room);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box);
+    ro.observe(ghost);
+    return () => ro.disconnect();
+  }, [title]);
+  return (
+    <span className="lbl" ref={el}>
+      <span className="ghost" aria-hidden="true">{title}</span>
+      {cut ? shortStay(title) : title}
+    </span>
+  );
 }
 
 const inSel = (sel: { a: string; b: string } | null, d: string) => !!sel && d >= (sel.a < sel.b ? sel.a : sel.b) && d <= (sel.a < sel.b ? sel.b : sel.a);
@@ -338,6 +368,10 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
 }
 
 const HOUR = 52; // px per hour on the day's timeline
+// Line heights in px, matched in globals.css: a block shows only as many whole lines as its height holds.
+const WEEK_TIME = 12;
+const DAY_TITLE = 16;
+const DAY_SUB = 15;
 
 /**
  * Day view: where you are and anything without a time across the top, then the day hour by hour,
@@ -495,22 +529,26 @@ function DayView({
               const { b, start, end, col, cols, fromBefore, intoAfter, guessed } = blk;
               const short = end - start < 50;
               const when = blockTime(blk);
+              const height = Math.max(((end - start) / 60) * HOUR - 2, DAY_TITLE + 2);
+              const top = Math.min((start / 60) * HOUR + 1, 24 * HOUR - height);
+              const sub = [b.provider, Number(b.cost) > 0 ? money(b.cost, currency) : ""].filter(Boolean).join(" · ");
+              const room = height - 8 - DAY_SUB; // less the padding and the time
+              const showSub = !!sub && room >= 2 * DAY_TITLE + DAY_SUB;
+              const lines = Math.max(1, Math.floor((room - (showSub ? DAY_SUB : 0)) / DAY_TITLE));
               return (
                 <button
                   key={b.id}
                   className={`hblock c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""} ${fromBefore ? "cut-top" : ""} ${intoAfter ? "cut-bot" : ""}`}
-                  style={{ top: (start / 60) * HOUR + 1, height: ((end - start) / 60) * HOUR - 2, left: `${(col / cols) * 100}%`, width: `calc(${100 / cols}% - 4px)` }}
+                  style={{ top, height, left: `${(col / cols) * 100}%`, width: `calc(${100 / cols}% - 4px)`, "--lines": lines } as CSSProperties}
                   onClick={() => onBooking(b.id)}
-                  title={`${b.title} · ${when}${guessed ? " (no time set)" : ""}`}
+                  title={[`${b.title} · ${when}${guessed ? " (no time set)" : ""}`, sub].filter(Boolean).join(" · ")}
                 >
                   <span className="ttl">
                     {b.title}
                     {short && <span className="tm">, {when}</span>}
                   </span>
                   {!short && <span className="tm">{when}</span>}
-                  {!short && (b.provider || Number(b.cost) > 0) && (
-                    <span className="sub">{[b.provider, Number(b.cost) > 0 ? money(b.cost, currency) : ""].filter(Boolean).join(" · ")}</span>
-                  )}
+                  {!short && showSub && <span className="sub">{sub}</span>}
                 </button>
               );
             })}
@@ -658,7 +696,7 @@ function WeekGrid({
                         <span key={`n-${b.id}`} className={`srun ${n < 1.6 ? "tight" : ""}`} style={{ left: `${i * cell}%`, width: `${n * 100}%` }} aria-hidden="true">
                           <span className="slbl">
                             <BedIcon />
-                            <span className="lbl">{b.title}</span>
+                            <StayName title={b.title} />
                           </span>
                         </span>
                       );
@@ -685,15 +723,20 @@ function WeekGrid({
           >
             {sched[col].timed.map((blk) => {
               const { b, start, end, col: c, cols, guessed } = blk;
-              const top = at(start);
-              const h = Math.max(at(end) - top, mini ? 14 : 18);
+              const line = mini ? 13 : 14; // the title's line height, set here so only whole lines ever show
+              const h = Math.max(at(end) - at(start), line + 3);
+              const top = Math.min(at(start), at(hi) - h); // something just before midnight stays inside the grid
               const when = blockTime(blk);
-              const short = h < (mini ? 30 : 36);
+              // Home's columns on a phone are too narrow for a start and an end.
+              const starts = blk.fromBefore ? when : (guessed ? "≈ " : "") + clockRange({ time: hhmm(start), arrive_time: "" });
+              const room = h - 6; // less the gap below the block and its padding
+              const short = room < line + WEEK_TIME;
+              const lines = Math.max(1, Math.floor((room - (when ? WEEK_TIME : 0)) / line));
               return (
                 <button
                   key={b.id}
                   className={`wbk tblk c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""}`}
-                  style={{ top, height: h - 2, left: `calc(${(c / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)` }}
+                  style={{ top, height: h - 2, left: `calc(${(c / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, "--line-h": `${line}px`, "--lines": lines } as CSSProperties}
                   title={`${b.title} · ${when}${guessed ? " (no time set)" : ""}`}
                   onClick={() => onBooking(b.id)}
                 >
@@ -701,7 +744,12 @@ function WeekGrid({
                     {b.title}
                     {short && when && <span className="tm">, {when}</span>}
                   </span>
-                  {!short && when && <span className="tm">{when}</span>}
+                  {!short && when && (
+                    <span className="tm">
+                      <span className="tm-all">{when}</span>
+                      <span className="tm-start">{starts}</span>
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -823,7 +871,7 @@ function MonthGrid({
                 .map((b) => (
                   <span key={b.id} className="mstay" title={b.title}>
                     <BedIcon />
-                    <span className="lbl">{b.title}</span>
+                    <StayName title={b.title} />
                   </span>
                 ))}
               {here.slice(0, 3).map(({ t, a, b }) => {

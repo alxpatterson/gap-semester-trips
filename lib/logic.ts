@@ -414,6 +414,11 @@ export type ScheduleBlock<T> = {
 /** A stay's hotel, for telling whether two bookings are the same place: the title before any " — note". */
 const hotelOf = (title: string) => title.split(/\s+[—–-]\s+|\s*\(/)[0].trim().toLowerCase();
 
+const LODGING = /^(?:the\s+)?(?:h[oôó]tel|hostel|ostello|albergo|pensione|pension|guest\s?house|airbnb)(?:\s*[:–—-])?\s+(?:(?:de l|dell|d)['’]|(?:de la|de|du|des|della|del|dei|di|in|at)\s+)?(?=\S)/i;
+
+/** A stay's name for where the whole one won't fit: "Hôtel de la Paix" → "Paix", since the bed already says hotel. */
+export const shortStay = (title: string) => title.normalize("NFC").replace(LODGING, "");
+
 /**
  * For the calendar only: stays at the same hotel that run back to back (one checks out the day the
  * next checks in) are drawn as one stay, from the first check-in to the last check-out, under the
