@@ -7,6 +7,7 @@ export const CATEGORY_COLOR: Record<Category, string> = {
   stays: "var(--k-base)",
   transport: "var(--k-travel)",
   food: "var(--k-weekend)",
+  bars: "var(--k-bar)",
   events: "var(--k-event)",
   other: "var(--k-other)",
 };
@@ -61,7 +62,8 @@ export default function BudgetPanel({
           ))}
       </div>
       <div className="b-cats">
-        {CATEGORIES.map(([k, label]) => (
+        {/* Bars only once there's something to show, so the row stays on one line on a phone. */}
+        {CATEGORIES.filter(([k]) => k !== "bars" || byCategory.bars > 0).map(([k, label]) => (
           <button key={k} className="b-cat" onClick={() => onPickCategory(k)} title={`Show ${label.toLowerCase()} bookings`}>
             <i style={{ background: CATEGORY_COLOR[k] }} />
             {label} <b>{money(byCategory[k], cur)}</b>

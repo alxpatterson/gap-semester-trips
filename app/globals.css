@@ -3,8 +3,9 @@
   --bg: #F1EFEB; --surface: #FCFBF9; --ink: #352D27; --muted: #6E645C; --line: #E6E2DB; --soft: #F4F2EE;
   /* Pastels are fills, never text. Anything sitting on a pastel uses --tint-ink or mixes the hue into --ink. */
   --accent: #A3D9C0; --accent-ink: #1E4234;
-  --k-base: #A3D9C0; --k-weekend: #F0CDA0; --k-travel: #AEC8EC; --k-other: #D3CCC4; --k-event: #D9C2EA;
-  --k-trip: #F2B9C6; /* where you are: its own hue, so a place never looks like a flight or a dinner */
+  /* Sage stays, ochre food, slate transport, mauve events, ale-brown bars. */
+  --k-base: #9DBB82; --k-weekend: #E6B968; --k-travel: #86A9C6; --k-other: #D3CCC4; --k-event: #B493BF; --k-bar: #A9754F;
+  --k-trip: #D98F80; /* where you are: its own hue, so a place never looks like a flight or a dinner */
   --good: #A3D9C0; --warn: #F0CDA0; --bad: #F3B6AF;
   /* The map's own ground: sea cool enough to read as water beside the warm neutral everywhere else. */
   --map-sea: #E3EAEF; --map-land: #DDD7CF;
@@ -182,7 +183,7 @@ a { color: var(--link); }
 .k-trip { --kc: var(--k-trip); }
 
 /* Icon tile: the square that anchors every booking row, coloured by category */
-.c-stays { --kc: var(--k-base); } .c-transport { --kc: var(--k-travel); } .c-food { --kc: var(--k-weekend); }
+.c-stays { --kc: var(--k-base); } .c-transport { --kc: var(--k-travel); } .c-food { --kc: var(--k-weekend); } .c-bars { --kc: var(--k-bar); }
 .c-events { --kc: var(--k-event); } .c-other { --kc: var(--k-other); }
 .tile { width: 46px; height: 46px; flex: none; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--kc) var(--tint), transparent); color: color-mix(in srgb, var(--kc) 45%, var(--ink)); }
 .tile svg { width: 22px; height: 22px; }

@@ -331,6 +331,7 @@ export function CalendarPanel({
           <>
             <span className="c-transport"><i><SmallIcon of="flight" /></i>Transport</span>
             <span className="c-food"><i><SmallIcon of="food" /></i>Food</span>
+            <span className="c-bars"><i><SmallIcon of="bar" /></i>Bar</span>
             <span className="c-events"><i><SmallIcon of="activity" /></i>Event</span>
           </>
         )}

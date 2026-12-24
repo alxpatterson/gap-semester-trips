@@ -139,7 +139,7 @@ describe("budget", () => {
     expect(categoryOf("car")).toBe("transport");
     expect(categoryOf("boat")).toBe("transport");
     expect(categoryOf("food")).toBe("food");
-    expect(categoryOf("bar")).toBe("food");
+    expect(categoryOf("bar")).toBe("bars");
     expect(categoryOf("activity")).toBe("events");
   });
 

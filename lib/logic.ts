@@ -84,13 +84,15 @@ export const CATEGORIES: [Exclude<Category, "other">, string][] = [
   ["stays", "Stays"],
   ["transport", "Transport"],
   ["food", "Food"],
+  ["bars", "Bars"],
   ["events", "Events"],
 ];
 
 export function categoryOf(type: BookingType): Category {
   if (type === "stay") return "stays";
   if (JOURNEY_TYPES.includes(type)) return "transport";
-  if (type === "food" || type === "bar") return "food";
+  if (type === "food") return "food";
+  if (type === "bar") return "bars";
   if (type === "activity") return "events";
   return "other";
 }
@@ -668,7 +670,7 @@ export function maxSchengenWindow(trips: Pick<Trip, "start_date" | "end_date" | 
 export const inBudget = (b: Pick<Booking, "status" | "counts_in_budget">) => b.status === "booked" && b.counts_in_budget;
 
 export function budgetSummary(bookings: Booking[], budget: number) {
-  const byCategory: Record<Category, number> = { stays: 0, transport: 0, food: 0, events: 0, other: 0 };
+  const byCategory: Record<Category, number> = { stays: 0, transport: 0, food: 0, bars: 0, events: 0, other: 0 };
   for (const b of bookings) if (inBudget(b)) byCategory[categoryOf(b.type)] += Number(b.cost) || 0;
   const spent = Object.values(byCategory).reduce((a, c) => a + c, 0);
   const planned = bookings
