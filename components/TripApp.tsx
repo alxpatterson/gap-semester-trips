@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { getSupabase } from "@/lib/supabase";
+import { getSupabase, savedSession } from "@/lib/supabase";
 import { planCurrencies } from "@/lib/fx";
 import { canEditPlan, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView } from "@/lib/logic";
 import { countryVisits, schengenOf } from "@/lib/places";
@@ -20,6 +20,7 @@ import { BookingDetail, BookingRows, TripDetail } from "./Details";
 import { BookingForm, PlanForm, TripForm, type BookingInput, type PlanInput, type TripInput } from "./Forms";
 import Friends, { FriendsSettings, useFriends } from "./Friends";
 import ImportPlan from "./ImportPlan";
+import Today from "./Today";
 import InstallHint from "./InstallHint";
 import { widenedRange, type Imported } from "@/lib/import";
 import MapTab from "./MapTab";
@@ -63,6 +64,7 @@ type Social = {
   people: BookingPerson[];
   notes: TripNote[];
   sharedTrips: Trip[]; // trips from group plans you're on, shown on your own calendar
+  sharedBookings?: Booking[]; // and their bookings, for the Today tab; absent from older caches
 };
 const NO_SOCIAL: Social = { on: false, members: [], profiles: [], expenses: [], people: [], notes: [], sharedTrips: [] };
 
@@ -113,8 +115,12 @@ export default function TripApp() {
     const client = getSupabase();
     setSb(client);
     if (!client) return;
-    client.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = client.auth.onAuthStateChange((_event, s) => setSession(s));
+    // Straight in with whoever is saved here: with no signal the client spends half a minute trying
+    // to renew an old token, then answers that nobody is signed in.
+    const saved = savedSession();
+    if (saved) setSession(saved);
+    client.auth.getSession().then(({ data }) => setSession(data.session ?? savedSession()));
+    const { data } = client.auth.onAuthStateChange((event, s) => setSession(s ?? (event === "SIGNED_OUT" ? null : savedSession())));
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -257,7 +263,7 @@ function PlanView({
   }, [planId]);
 
   const today = localToday();
-  const [tab, setTab] = useState<"home" | "cal" | "map" | "book" | "friends">("home");
+  const [tab, setTab] = useState<"home" | "today" | "cal" | "map" | "book" | "friends">("home");
   const [calView, setCalView] = useState<CalView>("month");
   const [anchor, setAnchor] = useState<string | null>(null);
   const [category, setCategory] = useState<CategoryFilter>("all");
@@ -385,6 +391,9 @@ function PlanView({
   const me = email.toLowerCase();
   // Your calendar, the trip list and the Schengen count include trips you're on in shared plans.
   const allTrips = useMemo(() => [...trips, ...social.sharedTrips], [trips, social.sharedTrips]);
+  // The Today tab is about the day, whichever plan a booking is kept in.
+  const sharedBookings = social.sharedBookings;
+  const allBookings = useMemo(() => [...bookings, ...(sharedBookings ?? [])], [bookings, sharedBookings]);
   const sharedIn = useMemo<Record<string, string>>(
     () => ({
       ...Object.fromEntries(social.sharedTrips.map((t) => [t.id, memberships.find((m) => m.plan_id === t.plan_id)?.name ?? "a shared trip"])),
@@ -810,6 +819,8 @@ function PlanView({
   } else if (view?.kind === "booking") {
     const { list } = view;
     const booking = bookings.find((b) => b.id === view.id);
+    // One in a shared trip, opened from Today: read here, changed there.
+    const elsewhere = booking ? undefined : sharedBookings?.find((b) => b.id === view.id);
     const from = view.back ? allTrips.find((t) => t.id === view.back) : undefined;
     if (booking)
       sheet = (
@@ -860,6 +871,25 @@ function PlanView({
               </button>
             </div>
           )}
+        </Sheet>
+      );
+    else if (elsewhere)
+      sheet = (
+        <Sheet title={elsewhere.title} onClose={() => setView(null)}>
+          <BookingDetail
+            booking={elsewhere}
+            trip={allTrips.find((t) => t.id === elsewhere.trip_id)}
+            currency={plan?.currency ?? "USD"}
+            canEdit={false}
+            toast={toast}
+            onEdit={() => {}}
+            onDelete={() => {}}
+          />
+          <div className="row-actions">
+            <button className="btn small" onClick={() => onPickPlan(elsewhere.plan_id)}>
+              Open shared trip
+            </button>
+          </div>
         </Sheet>
       );
   } else if (view?.kind === "day-pick") {
@@ -995,10 +1025,13 @@ function PlanView({
           </button>
         </div>
         <div className="chips">
-          {/* Not on Bookings, where the whole budget is right below. */}
-          {showBudget && plan && tab !== "book" && <BudgetChip plan={plan} bookings={bookings} loaded={loaded} onOpen={() => setTab("book")} />}
+          {/* Not on Bookings, where the whole budget is right below, nor on Today, which is for getting somewhere. */}
+          {showBudget && plan && tab !== "book" && tab !== "today" && <BudgetChip plan={plan} bookings={bookings} loaded={loaded} onOpen={() => setTab("book")} />}
         </div>
         <div className="tabs" role="tablist">
+          <button role="tab" aria-selected={tab === "today"} onClick={() => setTab("today")}>
+            Today
+          </button>
           <button role="tab" aria-selected={tab === "cal"} onClick={() => setTab("cal")}>
             Calendar
           </button>
@@ -1042,6 +1075,8 @@ function PlanView({
 
       {tab === "friends" && friends ? (
         <Friends sb={sb} data={friends} online={online} reload={loadFriends} onSettings={() => setView({ kind: "friends-settings" })} toast={toast} />
+      ) : tab === "today" ? (
+        <Today trips={allTrips} bookings={allBookings} loaded={loaded} canEdit={canEdit} onBooking={(id) => setView({ kind: "booking", id })} toast={toast} />
       ) : tab === "map" ? (
         <MapTab
           visits={map.visits}
@@ -1520,13 +1555,14 @@ async function loadEverywhere(sb: SupabaseClient, planIds: string[]): Promise<Ev
  * expenses can't be read, the whole social layer stays off and the app behaves exactly as before.
  */
 async function loadSocial(sb: SupabaseClient, planId: string, groupIds: string[]): Promise<Social> {
-  const [members, profiles, expenses, people, notes, shared, photo] = await Promise.all([
+  const [members, profiles, expenses, people, notes, shared, sharedBk, photo] = await Promise.all([
     sb.from("plan_members").select("email,role").eq("plan_id", planId).order("added_at"),
     sb.from("profiles").select("*"),
     sb.from("expenses").select("*").eq("plan_id", planId),
     sb.from("booking_people").select("*").eq("plan_id", planId),
     sb.from("trip_notes").select("*").eq("plan_id", planId),
     groupIds.length ? sb.from("trips").select("*").in("plan_id", groupIds) : Promise.resolve({ data: [], error: null }),
+    groupIds.length ? sb.from("bookings").select("*").in("plan_id", groupIds) : Promise.resolve({ data: [], error: null }),
     // Asks only whether the column is there: with no profile saved yet, select("*") can't say.
     sb.from("profiles").select("photo").limit(0),
   ]);
@@ -1543,5 +1579,6 @@ async function loadSocial(sb: SupabaseClient, planId: string, groupIds: string[]
     people: (people.data ?? []) as BookingPerson[],
     notes: (notes.data ?? []) as TripNote[],
     sharedTrips: (shared.data ?? []) as Trip[],
+    sharedBookings: ((sharedBk.data ?? []) as Booking[]).map((x) => ({ ...x, cost: Number(x.cost) || 0 })),
   };
 }
