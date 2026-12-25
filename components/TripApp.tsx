@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
+import { planCurrencies } from "@/lib/fx";
 import { canEditPlan, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView } from "@/lib/logic";
 import { countryVisits, schengenOf } from "@/lib/places";
 import type { Booking, BookingPerson, Category, CountryMark, Expense, MarkKind, Member, MemberRole, Plan, PlanKind, Profile, SyncStatus, Task, Trip, TripNote } from "@/lib/types";
@@ -235,6 +236,26 @@ function PlanView({
   const [stale, setStale] = useState<string | null>(null); // savedAt of the offline copy being shown
   const [online, setOnline] = useState(true);
 
+  // Another trip was opened: show its own saved copy, or nothing, until it loads, never the last
+  // one's data under the new one's id. Where you are in the app (tab, open sheet) stays as it was.
+  const [shownPlan, setShownPlan] = useState(planId);
+  if (shownPlan !== planId) {
+    setShownPlan(planId);
+    setPlan(cached?.plan ?? null);
+    setTrips(cached?.trips ?? []);
+    setBookings(cached?.bookings ?? []);
+    setTasks(cached?.tasks ?? []);
+    setSync(cached?.sync ?? null);
+    setSocial(cached?.social ?? NO_SOCIAL);
+    setMarks(cached?.marks ?? NO_MARKS);
+    setLoaded(!!cached);
+    setStale(null);
+  }
+  const openPlan = useRef(planId);
+  useLayoutEffect(() => {
+    openPlan.current = planId;
+  }, [planId]);
+
   const today = localToday();
   const [tab, setTab] = useState<"home" | "cal" | "map" | "book" | "friends">("home");
   const [calView, setCalView] = useState<CalView>("month");
@@ -270,6 +291,8 @@ function PlanView({
       sb.from("country_marks").select("*").eq("plan_id", planId),
       loadEverywhere(sb, everyKey ? everyKey.split(",") : [planId]),
     ]);
+    // A slow answer for the trip that was open before mustn't land on this one.
+    if (openPlan.current !== planId) return;
     if (p.error || t.error || b.error) {
       setStale(readCache(planId)?.savedAt ?? null);
       setLoaded(true);
@@ -356,7 +379,8 @@ function PlanView({
   const range = useMemo(() => planRange(plan, today), [plan, today]);
   // The window isn't known until the plan loads, so settle the opening day once it is.
   const day = anchor ?? initialAnchor(today, range);
-  const canEdit = canEditPlan(role, online, !!stale);
+  // With no plan on screen there is nothing to edit: it is still loading, or it couldn't be read.
+  const canEdit = !!plan && canEditPlan(role, online, !!stale);
   const isGroup = plan?.kind === "group";
   const me = email.toLowerCase();
   // Your calendar, the trip list and the Schengen count include trips you're on in shared plans.
@@ -1004,7 +1028,9 @@ function PlanView({
       </header>
 
       <InstallHint />
-      {(stale || !online) && (
+      {loaded && !plan ? (
+        <div className="banner">This trip couldn&apos;t be loaded, and there&apos;s no saved copy on this device. It will try again when you reconnect or come back to the app.</div>
+      ) : (stale || !online) && (
         <div className="banner">
           You&apos;re offline. Showing the copy saved {stale ? new Date(stale).toLocaleString() : "earlier"}; editing comes back when you reconnect.
         </div>
@@ -1254,7 +1280,7 @@ function PlanSettings({
         <label>
           Currency
           <select name="currency" defaultValue={plan.currency || "USD"}>
-            {["USD", "EUR", "GBP", "AUD", "CAD", "JPY", "CHF", "SEK", "NZD", "SGD"].map((c) => (
+            {planCurrencies(plan.currency).map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

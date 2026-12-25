@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { convert, currencyChoices, parseErApi, parseFrankfurter, ratesStale, totalIn, type Rates } from "./fx";
+import { convert, currencyChoices, planCurrencies, parseErApi, parseFrankfurter, ratesStale, totalIn, type Rates } from "./fx";
 import { allTransfers, balances, nameOf, payLink, settleUp, shareOf, splitEvenly, splitProblem } from "./split";
 import type { Expense } from "./types";
 
@@ -155,5 +155,11 @@ describe("fx", () => {
     expect(list.slice(0, 2)).toEqual(["USD", "EUR"]);
     expect(list).toContain("KZT");
     expect(list.at(-1)).toBe("AAA");
+  });
+
+  it("always offers the currency a trip is already in", () => {
+    expect(planCurrencies("THB").filter((c) => c === "THB")).toHaveLength(1);
+    expect(planCurrencies("VND")).toContain("VND");
+    expect(planCurrencies()).not.toContain("VND");
   });
 });

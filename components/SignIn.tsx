@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { planCurrencies } from "@/lib/fx";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** What went wrong at Google, which comes back in the address: someone cancelling, or a setup mistake. */
@@ -134,7 +135,7 @@ export function Onboarding({ sb, email, onCreated }: { sb: SupabaseClient; email
             <label>
               Currency
               <select id="ob-currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-                {["USD", "EUR", "GBP", "AUD", "CAD", "JPY", "CHF", "SEK", "NZD", "SGD"].map((c) => (
+                {planCurrencies().map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

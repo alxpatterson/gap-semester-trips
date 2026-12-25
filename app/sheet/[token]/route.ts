@@ -41,8 +41,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
     sb.from("tasks").select("*").eq("plan_id", plan.data.id),
     sb.from("hidden_bookings").select("trip_id,booking_id").eq("plan_id", plan.data.id),
   ]);
-  // Not knowing what is hidden is a reason to show nothing, not everything.
-  if (trips.error || bookings.error || hidden.error) return text("Couldn't read the trip", 500);
+  // An error, never a list with things missing. Not knowing what is hidden is a reason to show
+  // nothing, not everything.
+  if (trips.error || bookings.error || tasks.error || hidden.error) return text("Couldn't read the trip", 500);
 
   const p = plan.data as { name: string; start_date?: string | null; end_date?: string | null };
   const updatedAt = new Date().toISOString().slice(0, 16).replace("T", " ") + " UTC";
@@ -53,7 +54,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ token: s
       ? daysCsv({ ...rows, plan: p })
       : view === "bookings"
         ? bookingsCsv(rows)
-        : sheetCsv({ ...rows, tasks: tasks.error ? [] : ((tasks.data ?? []) as Task[]) });
+        : sheetCsv({ ...rows, tasks: (tasks.data ?? []) as Task[] });
 
   return new Response(body, {
     status: 200,

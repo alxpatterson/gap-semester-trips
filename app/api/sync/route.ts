@@ -86,7 +86,7 @@ async function syncPlan(sb: SupabaseClient): Promise<SyncPlan> {
  * The plans a sync-made row may live in (`syncReach` decides), and the dated trips shared with
  * friends where a new booking may be filed. Looking only there means nobody else's rows can be
  * mistaken for this sync's own. A failed read stops the run: with plans missing, bookings already in
- * them would be added twice.
+ * them would be added twice, and with shared trips missing, a new one would be filed in the wrong plan.
  */
 async function reachOf(sb: SupabaseClient, { plan, email }: Caller) {
   let people = email ? [email] : [];
@@ -108,8 +108,9 @@ async function reachOf(sb: SupabaseClient, { plan, email }: Caller) {
   let shared: SharedTrip[] = [];
   const others = groups.filter((id) => id !== plan.id);
   if (others.length) {
-    const { data: trips } = await sb.from("trips").select("plan_id,id,title,start_date,end_date,place").in("plan_id", others);
-    shared = (trips ?? []) as SharedTrip[];
+    const { data: trips, error: tripsError } = await sb.from("trips").select("plan_id,id,title,start_date,end_date,place").in("plan_id", others);
+    if (tripsError) throw new SyncError(`Couldn't read the shared trips: ${tripsError.message}`);
+    shared = trips as SharedTrip[];
   }
   return { mine, people, shared, isGroup: groupIds.has(plan.id) };
 }
@@ -185,8 +186,9 @@ export async function POST(req: Request) {
     if (trips.length) {
       // Looked up across the owner's plans: a trip shared with friends (0010) now lives in its
       // group plan, and must not be recreated here.
-      const { data: have } = await sb.from("trips").select("id").in("plan_id", mine).in("id", trips.map((t) => t.id));
-      const known = new Set((have ?? []).map((r) => r.id as string));
+      const { data: have, error: haveError } = await sb.from("trips").select("id").in("plan_id", mine).in("id", trips.map((t) => t.id));
+      if (haveError) return json({ error: `Couldn't read trips: ${haveError.message}` }, 500);
+      const known = new Set(have.map((r) => r.id as string));
       const fresh = trips.filter((t) => !known.has(t.id));
       if (fresh.length) {
         const { error } = await sb.from("trips").insert(fresh);
@@ -197,8 +199,9 @@ export async function POST(req: Request) {
 
     // A booking may be filed under any trip that exists, including ones made by hand; an id that
     // matches nothing is dropped rather than failing the batch, so the booking still lands.
-    const { data: allTrips } = await sb.from("trips").select("id,kind").eq("plan_id", plan.id);
-    const tripKinds = new Map((allTrips ?? []).map((t) => [t.id as string, t.kind as TripKind]));
+    const { data: allTrips, error: kindsError } = await sb.from("trips").select("id,kind").eq("plan_id", plan.id);
+    if (kindsError) return json({ error: `Couldn't read trips: ${kindsError.message}` }, 500);
+    const tripKinds = new Map(allTrips.map((t) => [t.id as string, t.kind as TripKind]));
     let unfiled = 0;
     const touched = new Set([plan.id]);
     // A booking that happens during a trip shared with friends goes into that trip's plan, so the
@@ -268,7 +271,9 @@ export async function POST(req: Request) {
       }
     }
 
-    const { data: previous } = await sb.from("sync_status").select("processed_ids").eq("plan_id", plan.id).maybeSingle();
+    // Unread, the ids already seen would be overwritten below. Running again is safe: what was added is found.
+    const { data: previous, error: previousError } = await sb.from("sync_status").select("processed_ids").eq("plan_id", plan.id).maybeSingle();
+    if (previousError) return json({ error: `Couldn't read the last run: ${previousError.message}` }, 500);
     const seen = processedIds(previous?.processed_ids, body.processedIds);
     const { error: statusError } = await sb.from("sync_status").upsert(
       {

@@ -83,3 +83,11 @@ export function currencyChoices(fx: Rates | null, extra: string[] = []) {
   const rest = Object.keys(fx?.rates ?? {}).filter((c) => !all.has(c)).sort();
   return [...all, ...rest];
 }
+
+/**
+ * The currencies a trip's budget can be in. `own` is the trip's current one, always offered: a
+ * select without it would show USD, and saving anything else about the trip would switch it.
+ */
+export const planCurrencies = (own?: string) => [
+  ...new Set(["USD", "EUR", "GBP", "AUD", "CAD", "JPY", "CHF", "SEK", "NZD", "SGD", "THB", ...(own ? [own] : [])]),
+];

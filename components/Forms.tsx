@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { planCurrencies } from "@/lib/fx";
 import { BOOKING_TYPES, JOURNEY_TYPES, KINDS, returnTitle, tripEnd } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
 
@@ -365,7 +366,7 @@ export function PlanForm({ saving, onSave, onCancel }: { saving: boolean; onSave
         <label>
           Currency
           <select id="pf-currency" name="curr" defaultValue="USD">
-            {["USD", "EUR", "GBP", "AUD", "CAD", "JPY", "CHF", "SEK", "NZD", "SGD", "THB"].map((c) => (
+            {planCurrencies().map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>

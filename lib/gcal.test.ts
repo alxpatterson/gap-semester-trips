@@ -38,6 +38,8 @@ describe("zoneOf", () => {
   });
   it("keeps a city to its own country, and says when it can't tell", () => {
     expect(zoneOf("Jamaica, Portland")).toBe("America/Jamaica");
+    for (const p of ["San Jose, California", "San Jose, CA", "San Jose, CA, USA", "San José, USA", "San Jose, United States"]) expect(zoneOf(p), p).toBe("America/Los_Angeles");
+    for (const p of ["San José", "San José, Costa Rica"]) expect(zoneOf(p), p).toBe("America/Costa_Rica");
     expect(zoneOf("")).toBeNull();
     expect(zoneOf("Flight")).toBeNull();
   });
