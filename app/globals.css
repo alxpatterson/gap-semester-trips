@@ -78,6 +78,8 @@ a { color: var(--link); }
 
 /* On a phone the tabs take a row of their own, with everything else beside the name above them. */
 @media (max-width: 560px) { .top { gap: 10px; margin-bottom: 12px; } .top > .brand { flex: 1 1 0; } .top > .tabs { order: 1; flex: 1 0 100%; } .top > .tabs button { flex: 1 1 auto; padding-inline: 8px; } .top > .chips { order: 2; } .top > .chips:empty, .wrap.fit .chips { display: none; } /* the calendar needs the row; the budget is on Bookings */ }
+/* Five tabs on one line, down to the narrowest phones. */
+@media (max-width: 400px) { .top > .tabs button { padding-inline: 4px; font-size: 13.5px; white-space: nowrap; } }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-md); padding: 5px 11px; font-size: 12.5px; white-space: nowrap; }
@@ -345,6 +347,30 @@ a { color: var(--link); }
 .skel-row span { width: 58%; height: 12px; }
 .skel-row:nth-child(even) span { width: 42%; }
 @media (prefers-reduced-motion: no-preference) { .skel-row { animation: skel 1.4s ease-in-out infinite; } @keyframes skel { 50% { opacity: .5; } } }
+
+/* Today: read at arm's length, one-handed, so what's next is large and its buttons are full height. */
+.td { display: flex; flex-direction: column; gap: 22px; max-width: 640px; margin: 0 auto; }
+.td-head h2 { margin: 0; font-family: var(--display); font-weight: 800; font-size: 24px; line-height: 1.2; letter-spacing: -.025em; }
+.td-head p { margin: 2px 0 0; font-size: 15px; }
+.td-sec { display: flex; flex-direction: column; gap: 8px; }
+.td-sec h3 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 16px; letter-spacing: -.015em; }
+.td-card { display: flex; flex-direction: column; gap: 14px; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 16px; }
+.td-open { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; padding: 0; border: 0; background: transparent; text-align: left; border-radius: var(--r-md); }
+.td-open:hover .ttl { text-decoration: underline; text-underline-offset: 3px; }
+.td-open .n { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.td-open .ttl { font-family: var(--display); font-weight: 700; font-size: 17px; line-height: 1.25; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.td-card.next .ttl { font-size: 21px; font-weight: 800; }
+.td-when { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.td-when b { font-weight: 700; }
+.td-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; align-items: baseline; margin: 0; font-size: 15px; }
+.td-facts dt { font-size: 13px; }
+.td-facts dd { margin: 0; overflow-wrap: anywhere; }
+.td-facts .code { font-size: 17px; font-weight: 600; padding: 7px 12px; overflow-wrap: anywhere; text-align: left; }
+.td-notes { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.btn.td-go { display: flex; justify-content: center; padding: 12px 14px; text-decoration: none; font-size: 15px; font-weight: 600; color: var(--ink); }
+.btn.td-go.primary { color: var(--accent-ink); }
+.td .trip-bk button { background: var(--surface); box-shadow: var(--shadow-sm); }
+.td .trip-bk button:hover { background: var(--soft); }
 
 /* Bookings */
 .bk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
