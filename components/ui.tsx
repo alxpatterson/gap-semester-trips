@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { categoryOf, mustBook } from "@/lib/logic";
+import { BOOKING_TYPES, categoryOf, mustBook } from "@/lib/logic";
 import { bookingIcs, icsFileName } from "@/lib/ics";
 import type { Booking, BookingType, Profile, Trip } from "@/lib/types";
 
@@ -141,6 +141,19 @@ export function AddToCalendar({ booking, trip, toast }: { booking: Booking; trip
   );
 }
 
+/** Small facts side by side, held apart by space rather than dots. Blank ones are left out. */
+export function Meta({ items, className = "" }: { items: ReactNode[]; className?: string }) {
+  const shown = items.filter((x) => x !== null && x !== undefined && x !== false && x !== "");
+  if (!shown.length) return null;
+  return (
+    <span className={`facts-line ${className}`}>
+      {shown.map((x, i) => (
+        <span key={i}>{x}</span>
+      ))}
+    </span>
+  );
+}
+
 /** The one loading state: grey rows the shape of the list on its way, so nothing jumps when it lands. */
 export function Skeleton({ rows = 3, tile = false }: { rows?: number; tile?: boolean }) {
   return (
@@ -194,8 +207,8 @@ export function SmallIcon({ of }: { of: BookingType | "trip" }) {
 
 export function TypeTile({ type }: { type: BookingType }) {
   return (
-    <span className={`tile c-${categoryOf(type)}`} aria-hidden="true">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+    <span className={`tile c-${categoryOf(type)}`} role="img" aria-label={BOOKING_TYPES[type]} title={BOOKING_TYPES[type]}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
         <path d={ICONS[type]} />
       </svg>
     </span>

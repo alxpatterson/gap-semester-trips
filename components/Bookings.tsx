@@ -1,8 +1,8 @@
 "use client";
 
-import { BOOKING_TYPES, CATEGORIES, categoryOf, fmtRange, money, MONTHS_LONG, mustBook, nights, timeSpan } from "@/lib/logic";
+import { CATEGORIES, categoryOf, fmtRange, money, MONTHS_LONG, mustBook, nights, timeSpan } from "@/lib/logic";
 import type { Booking, BookingStatus, Category, Trip } from "@/lib/types";
-import { CopyCode, Skeleton, StatusMark, TypeTile } from "./ui";
+import { CopyCode, Meta, Skeleton, StatusMark, TypeTile } from "./ui";
 
 export type StatusFilter = "all" | Exclude<BookingStatus, "review">;
 export type CategoryFilter = "all" | Category;
@@ -36,7 +36,6 @@ export default function Bookings({
 }) {
   const matchesStatus = (b: Booking) => status === "all" || b.status === status;
   const matchesCat = (b: Booking, c: CategoryFilter) => c === "all" || categoryOf(b.type) === c;
-  const count = (c: CategoryFilter) => bookings.filter((b) => matchesCat(b, c) && matchesStatus(b)).length;
 
   const list = bookings
     .filter((b) => matchesStatus(b) && matchesCat(b, category))
@@ -56,7 +55,6 @@ export default function Bookings({
           <button key={k} className={k === "all" ? "" : `c-${k}`} aria-pressed={category === k} onClick={() => onCategory(k)}>
             {k !== "all" && <i aria-hidden="true" />}
             {label}
-            {loaded && <span className="n">{count(k)}</span>}
           </button>
         ))}
       </div>
@@ -79,7 +77,7 @@ export default function Bookings({
       {loaded && list.length === 0 && (
         <p className="empty">
           <strong>{bookings.length ? "Nothing matches these filters." : "No bookings yet."}</strong>{" "}
-          {!bookings.length && "Bookings from your Gmail confirmations show up here automatically each morning."}
+          {!bookings.length && "Add your flights, stays and reservations to see them here by date."}
         </p>
       )}
 
@@ -90,11 +88,6 @@ export default function Bookings({
             {g.items.map((b) => {
               const trip = trips.find((t) => t.id === b.trip_id);
               const n = nights(b);
-              const top = [BOOKING_TYPES[b.type], timeSpan(b), b.provider, b.source === "gmail" ? "From Gmail" : ""].filter(Boolean).join(" · ");
-              const bottom = [
-                n ? `${fmtRange(b.date, b.end_date)} · ${n} night${n > 1 ? "s" : ""}` : fmtRange(b.date, b.end_date) || "No date yet",
-                trip?.title,
-              ].filter(Boolean).join(" · ");
               return (
                 <div
                   key={b.id}
@@ -112,8 +105,8 @@ export default function Bookings({
                   <TypeTile type={b.type} />
                   <div className="main">
                     <span className="ttl">{b.title}</span>
-                    <span className="meta">{top}</span>
-                    <span className="meta">{bottom}</span>
+                    <Meta className="meta" items={[fmtRange(b.date, b.end_date) || "No date yet", n > 0 && `${n} night${n > 1 ? "s" : ""}`, timeSpan(b)]} />
+                    <Meta className="meta" items={[b.provider, trip?.title]} />
                   </div>
                   {(mustBook(b) || b.status === "booked" || b.confirmation || Number(b.cost) > 0) && <div className="side">
                     <StatusMark b={b} />

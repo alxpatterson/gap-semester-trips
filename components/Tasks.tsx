@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { fmtDate, openTasks, sortTasks, taskGroup, TASK_GROUPS, type TaskGroup } from "@/lib/logic";
 import type { Task } from "@/lib/types";
+import { Skeleton } from "./ui";
 
 export default function Tasks({
   tasks,
@@ -91,31 +92,31 @@ export default function Tasks({
               ))}
             </select>
           )}
-          <button className="btn primary" disabled={saving || !title.trim()}>
+          <button className="btn" disabled={saving || !title.trim()}>
             Add
           </button>
         </form>
       )}
 
       {assigning && loaded && tasks.length > 0 && (
-        <button className="btn ghost small todo-toggle" aria-pressed={onlyMine} onClick={() => setOnlyMine((v) => !v)}>
-          {onlyMine ? "Showing yours and anyone's · show all" : "Show only mine"}
+        <button className="btn ghost small todo-toggle" onClick={() => setOnlyMine((v) => !v)}>
+          {onlyMine ? "Show everyone's" : "Show only mine"}
         </button>
       )}
-      {!loaded && <p className="empty">Loading your list…</p>}
+      {!loaded && <Skeleton rows={3} />}
       {loaded && tasks.length === 0 && (
         <p className="empty">
-          <strong>Nothing on the list.</strong> {canEdit ? "Add the things that aren't bookings — visas, jabs, a new passport." : ""}
+          <strong>Nothing on the list.</strong> {canEdit ? "Add anything that isn't a booking, like a visa or travel insurance." : ""}
         </p>
       )}
       {loaded && tasks.length > 0 && open.length === 0 && !showDone && <p className="empty">
-        <strong>All done.</strong> Nothing outstanding.
+        <strong>All done.</strong>
       </p>}
 
       {groups.map((g) => (
         <div key={g.key}>
           <div className="month-label">
-            {g.label} <span className="n">{g.items.length}</span>
+            {g.label}
           </div>
           <ul className="todo">
             {g.items.map((t) => (

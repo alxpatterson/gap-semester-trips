@@ -5,7 +5,7 @@
  *
  * It opens read-only: a trip or booking opens its sheet, and nothing can be changed by a stray tap.
  * The pencil switches to editing, where every cell can be typed into but nothing is saved yet —
- * changes are held here, marked, and counted. Only "Confirm" writes them, all at once, through
+ * changes are held here, marked, and counted. Only "Save" writes them, all at once, through
  * `onApply`. "Discard" drops the lot.
  * Everything written is an ordinary trip or booking, so it shows on the calendar, map and Bookings.
  *
@@ -80,7 +80,7 @@ function describe(t: Trip, p: TripPatch): string[] {
     const e = p.end_date !== undefined ? p.end_date : t.end_date;
     out.push(`${name}: dates ${dateText(t.start_date, t.end_date)} → ${dateText(s, e)}`);
   }
-  if (p.place !== undefined) out.push(`${name}: where “${t.place || "—"}” → “${p.place || "—"}”`);
+  if (p.place !== undefined) out.push(`${name}: where “${t.place}” → “${p.place}”`);
   if (p.status !== undefined) out.push(`${name}: ${STATUS[t.status]} → ${STATUS[p.status]}`);
   return out;
 }
@@ -189,9 +189,13 @@ export function PlanSheet({
           </div>
         )}
         {editing ? (
-          <span className="hint">Editing. Nothing is saved until you confirm. Dates are month/day, like 1/14.</span>
+          <span className="hint">Dates are month/day, like 1/14.</span>
         ) : (
-          <span className="hint">Green dot booked, hollow walk-in, amber to book.</span>
+          <span className="hint key">
+            <span className="bk booked">Booked</span>
+            <span className="bk">To book</span>
+            <span className="bk walkin">Walk-in</span>
+          </span>
         )}
         {canEdit && !editing && mode === "trips" && (
           <button className="btn small pencil" onClick={() => setEditing(true)} aria-label="Edit the plan" title="Edit the plan">
@@ -340,7 +344,7 @@ export function PlanSheet({
               {lines.length ? "Discard" : "Done"}
             </button>
             <button className="btn primary" onClick={confirm} disabled={saving || !lines.length || blocked}>
-              {saving ? "Saving…" : "Confirm"}
+              {saving ? "Saving…" : "Save"}
             </button>
           </div>
         </div>

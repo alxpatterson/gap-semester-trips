@@ -91,10 +91,10 @@ export default function GmailSync({
   return (
     <div className="imp">
       <p>
-        Claude can check your Gmail every day and add flights, stays and reservations to {planName}. It runs in your own Claude account, so
-        this app never sees your email, only the bookings Claude sends.
+        Claude checks your Gmail every day and adds flights, stays and reservations to {planName}. This app only sees the bookings Claude
+        sends, never your email.
       </p>
-      <p className="fine">You need a paid Claude plan. It is easiest to set up on a computer, and you only do it once.</p>
+      <p className="fine">You need a paid Claude plan. Set it up on a computer if you can.</p>
       <ol className="imp-steps">
         <li>
           <b>1. Connect Gmail to Claude</b>
@@ -158,11 +158,11 @@ export default function GmailSync({
             from the last six months, then schedules itself to run every morning.
           </p>
           <div className="row-actions">
-            <button className="btn primary" onClick={() => copy(prompt, "Message", () => setShowPrompt(true))}>
+            <button className={`btn ${current ? "primary" : ""}`} onClick={() => copy(prompt, "Message", () => setShowPrompt(true))}>
               Copy message
             </button>
             <button className="btn" aria-expanded={showPrompt} onClick={() => setShowPrompt(!showPrompt)}>
-              {showPrompt ? "Hide it" : "Read it"}
+              {showPrompt ? "Hide message" : "Show message"}
             </button>
           </div>
           {showPrompt && (

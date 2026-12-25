@@ -52,8 +52,7 @@ export default function CalendarFeed({
     <>
       <div className="section-t">Calendar feed</div>
       <p className="empty" style={{ padding: 0 }}>
-        Subscribe to it in Google Calendar, Apple Calendar or Outlook. Anyone with the link can read the trip, so treat it like a
-        password. Google can take a day to show changes.
+        Shows this trip in any calendar app. Anyone with the link can read the trip. Google can take a day to show changes.
       </p>
       <div className="feed">
         <input readOnly aria-label="Calendar feed link" value={url} onFocus={(e) => e.currentTarget.select()} />
@@ -77,7 +76,7 @@ export default function CalendarFeed({
         </a>
         {canEdit && (
           <button className={`btn small danger ${armed ? "armed" : ""}`} disabled={busy} onClick={() => (armed ? rotate() : setArmed(true))}>
-            {busy ? "Replacing…" : armed ? "Tap again — everyone resubscribes" : "Replace link"}
+            {busy ? "Replacing…" : armed ? "Tap again to stop the old link" : "Replace link"}
           </button>
         )}
       </div>

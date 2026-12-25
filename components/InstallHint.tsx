@@ -46,7 +46,7 @@ export default function InstallHint() {
           Put this on your home screen: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
         </span>
       ) : (
-        <span>Install Trips as an app on this device.</span>
+        <span>Install Travel Simply on this device.</span>
       )}
       <span className="actions">
         {mode === "prompt" && evt && (

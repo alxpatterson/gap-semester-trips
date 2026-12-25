@@ -9,7 +9,7 @@ export const DOWS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
 
 export const KINDS = { base: "Base", weekend: "Weekend trip", travel: "Travel leg", other: "Other" } as const;
 export const BOOKING_TYPES: Record<BookingType, string> = {
-  stay: "Stay / housing",
+  stay: "Stay",
   flight: "Flight",
   train: "Train",
   bus: "Bus",
@@ -55,8 +55,8 @@ export function returnTitle(title: string): string {
 /** The three booking columns of the Home sheet, in the order the planning spreadsheet used. */
 export type SheetColumn = "transport" | "stay" | "food";
 export const SHEET_COLUMNS: Record<SheetColumn, { label: string; types: BookingType[] }> = {
-  transport: { label: "Transportation", types: JOURNEY_TYPES },
-  stay: { label: "Accommodation", types: ["stay"] },
+  transport: { label: "Transport", types: JOURNEY_TYPES },
+  stay: { label: "Stays", types: ["stay"] },
   food: { label: "Food & events", types: ["food", "bar", "activity"] },
 };
 
@@ -113,9 +113,9 @@ export function tripBookingOrder<B extends Pick<Booking, "type" | "date" | "time
  * Each group keeps `tripBookingOrder`'s date and time order; empty groups are left out.
  */
 export const TRIP_GROUPS = [
-  ["transport", "Transportation"],
-  ["stay", "Accommodation"],
-  ["doing", "Food & activities"],
+  ["transport", "Transport"],
+  ["stay", "Stays"],
+  ["doing", "Food & events"],
 ] as const;
 export type TripGroup = (typeof TRIP_GROUPS)[number][0];
 
@@ -220,9 +220,9 @@ export function bookingWhen(b: Timed) {
   const arrive = (b.arrive_time ?? "").trim();
   if (time && arrive) {
     const lands = b.end_date && b.end_date > b.date ? b.end_date : null;
-    return lands ? `${fmtDate(b.date)} ${time} → ${fmtDate(lands)} ${arrive}` : `${fmtDate(b.date)} · ${timeSpan(b)}`;
+    return lands ? `${fmtDate(b.date)} ${time} → ${fmtDate(lands)} ${arrive}` : `${fmtDate(b.date)}, ${timeSpan(b)}`;
   }
-  return fmtRange(b.date, b.end_date) + (time ? ` · ${time}` : "");
+  return fmtRange(b.date, b.end_date) + (time ? `, ${time}` : "");
 }
 
 /** Whole units in the plan's own currency: $1,240 · €980 · ¥45,000. */

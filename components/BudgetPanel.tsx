@@ -2,6 +2,7 @@
 
 import { budgetSummary, CATEGORIES, money } from "@/lib/logic";
 import type { Booking, Category, Plan } from "@/lib/types";
+import { Meta } from "./ui";
 
 export const CATEGORY_COLOR: Record<Category, string> = {
   stays: "var(--k-base)",
@@ -21,9 +22,8 @@ export function BudgetChip({ plan, bookings, loaded, onOpen }: { plan: Plan; boo
     <button
       className={`chip b-chip ${left < 0 ? "bad" : ""}`}
       onClick={onOpen}
-      title={`${money(spent, cur)} booked of ${money(budget, cur)}${planned > 0 ? ` · ${money(planned, cur)} more planned` : ""}. Tap for the breakdown.`}
+      title={`${money(spent, cur)} booked of ${money(budget, cur)}${planned > 0 ? `, ${money(planned, cur)} more planned` : ""}`}
     >
-      <span className="dot" />
       <b>{loaded ? (left < 0 ? "−" : "") + money(Math.abs(left), cur) : "—"}</b> left
     </button>
   );
@@ -49,9 +49,7 @@ export default function BudgetPanel({
         <span className="b-label">Budget left</span>
         <span className={`b-left ${left < 0 ? "neg" : ""}`}>{loaded ? (left < 0 ? "−" : "") + money(Math.abs(left), cur) : "—"}</span>
         <span className="b-of" title={`${money(spent, cur)} booked of ${money(budget, cur)}`}>
-          of {money(budget, cur)}
-          {planned > 0 && ` · ${money(planned, cur)} planned`}
-          {plan.budget_note && ` · ${plan.budget_note}`}
+          <Meta items={[`of ${money(budget, cur)}`, planned > 0 && `${money(planned, cur)} planned`, plan.budget_note]} />
         </span>
       </div>
       <div className="b-bar">
@@ -62,8 +60,7 @@ export default function BudgetPanel({
           ))}
       </div>
       <div className="b-cats">
-        {/* Bars only once there's something to show, so the row stays on one line on a phone. */}
-        {CATEGORIES.filter(([k]) => k !== "bars" || byCategory.bars > 0).map(([k, label]) => (
+        {CATEGORIES.filter(([k]) => byCategory[k] > 0).map(([k, label]) => (
           <button key={k} className="b-cat" onClick={() => onPickCategory(k)} title={`Show ${label.toLowerCase()} bookings`}>
             <i style={{ background: CATEGORY_COLOR[k] }} />
             {label} <b>{money(byCategory[k], cur)}</b>

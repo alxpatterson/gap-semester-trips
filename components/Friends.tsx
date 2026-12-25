@@ -126,7 +126,7 @@ export default function Friends({
           </button>
         </form>
         <p className="fine">
-          Friends see your name, username, photo and whatever you share in settings. Trips and bookings stay private.
+          Friends never see your trips or bookings.
         </p>
 
         {data.incoming.length > 0 && (
@@ -138,7 +138,7 @@ export default function Friends({
                   <div className="friend-row">
                     <Person p={p} />
                     <span className="row-actions tight">
-                      <button className="btn small primary" disabled={off} onClick={() => act(() => sb.rpc("accept_friend", { friendship: p.id }), () => `You and ${p.name} are friends`)}>
+                      <button className="btn small" disabled={off} onClick={() => act(() => sb.rpc("accept_friend", { friendship: p.id }), () => `You and ${p.name} are friends`)}>
                         Accept
                       </button>
                       <button className="btn small" disabled={off} onClick={() => remove(p.id, "Request declined")}>
@@ -199,11 +199,7 @@ export default function Friends({
       <section className="panel">
         <h2>Where everyone is</h2>
         <MapCanvas visits={NONE} selected={null} onPick={nothing} people={people} />
-        <p className="fine">
-          {people.length
-            ? "Someone sharing only their country shows in the middle of it."
-            : "Nobody is on a trip today, or sharing where they are."}
-        </p>
+        {people.length === 0 && <p className="fine">Nobody is sharing where they are today.</p>}
       </section>
     </div>
   );
@@ -261,10 +257,10 @@ function Person({ p, where, here }: { p: FriendPerson; where?: string; here?: bo
 const NONE: never[] = [];
 const nothing = () => {};
 
-const CHOICES: { key: keyof Sharing; column: string; label: string; hint: string }[] = [
-  { key: "country", column: "share_country", label: "The country I'm in", hint: "Off, you're not on their map at all" },
-  { key: "city", column: "share_city", label: "The city I'm in", hint: "When your trip names one" },
-  { key: "count", column: "share_count", label: "How many countries I've been to", hint: "" },
+const CHOICES: { key: keyof Sharing; column: string; label: string }[] = [
+  { key: "country", column: "share_country", label: "The country I'm in" },
+  { key: "city", column: "share_city", label: "The city I'm in" },
+  { key: "count", column: "share_count", label: "How many countries I've been to" },
 ];
 
 /** What your friends get to see of you. Each tick saves by itself. */
@@ -292,7 +288,7 @@ function SharingChoices({
     <section className="friends-set">
       <h3>What friends see</h3>
       <ul className="share-list">
-        {CHOICES.map(({ key, column, label, hint }) => {
+        {CHOICES.map(({ key, column, label }) => {
           const moot = key === "city" && !now.country;
           return (
             <li key={key}>
@@ -312,7 +308,7 @@ function SharingChoices({
                 />
                 <span>
                   <b>{label}</b>
-                  {(moot || hint) && <span>{moot ? "Needs your country shared" : hint}</span>}
+                  {moot && <span>Needs your country shared</span>}
                 </span>
               </label>
             </li>

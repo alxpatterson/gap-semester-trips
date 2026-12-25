@@ -370,11 +370,11 @@ describe("when a booking happens", () => {
   });
 
   it("keeps a same-day journey on one line", () => {
-    expect(bookingWhen(b({ time: "09:40", arrive_time: "11:55" }))).toBe("Jan 4 · 09:40 → 11:55");
+    expect(bookingWhen(b({ time: "09:40", arrive_time: "11:55" }))).toBe("Jan 4, 09:40 → 11:55");
   });
 
   it("falls back to the plain range for everything else", () => {
-    expect(bookingWhen(b({ time: "19:30" }))).toBe("Jan 4 · 19:30");
+    expect(bookingWhen(b({ time: "19:30" }))).toBe("Jan 4, 19:30");
     expect(bookingWhen(b({ end_date: "2027-01-08" }))).toBe("Jan 4 – 8");
     expect(bookingWhen(b({ date: null }))).toBe("Not set");
   });
@@ -672,8 +672,8 @@ describe("tripBookingGroups", () => {
       bk("home", "train", "2027-01-24", "18:00"),
     ];
     expect(tripBookingGroups(list).map((g) => [g.label, g.items.map((b) => b.id)])).toEqual([
-      ["Transportation", ["out", "home"]],
-      ["Food & activities", ["misc", "museum", "dinner"]],
+      ["Transport", ["out", "home"]],
+      ["Food & events", ["misc", "museum", "dinner"]],
     ]);
     expect(tripBookingGroups([])).toEqual([]);
   });

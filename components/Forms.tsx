@@ -187,7 +187,7 @@ export function BookingForm({
   return (
     <form className="f" onSubmit={submit}>
       <label>
-        What
+        Name
         <input id="bf-title" name="title" required maxLength={100} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Florence → Rome, Frecciarossa" />
       </label>
       <div className="two">
@@ -237,17 +237,17 @@ export function BookingForm({
       {journey ? (
         <div className="two">
           <label>
-            Arrives
+            Arrival time
             <input id="bf-arrive" type="time" name="arrive_time" defaultValue={booking?.arrive_time ?? ""} />
           </label>
           <label>
-            Lands next day?
+            Arrival date, if later
             <input id="bf-end" type="date" name="end_date" defaultValue={booking?.end_date ?? ""} />
           </label>
         </div>
       ) : (
         <label>
-          {type === "stay" ? "Until (check-out, optional)" : "Until (optional)"}
+          {type === "stay" ? "Check-out" : "End date"}
           <input id="bf-end" type="date" name="end_date" defaultValue={booking?.end_date ?? ""} />
         </label>
       )}
@@ -255,7 +255,7 @@ export function BookingForm({
         <>
           <div className="section-t">Return</div>
           <label>
-            What
+            Name
             <input id="bf-back-title" name="back_title" maxLength={100} placeholder={returnTitle(title) || "Rome → Florence, Frecciarossa"} />
           </label>
           <div className="two">
@@ -270,16 +270,16 @@ export function BookingForm({
           </div>
           <div className="two">
             <label>
-              Arrives
+              Arrival time
               <input id="bf-back-arrive" type="time" name="back_arrive_time" />
             </label>
             <label>
-              Lands next day?
+              Arrival date, if later
               <input id="bf-back-end" type="date" name="back_end_date" />
             </label>
           </div>
           <div className="section-t">Both ways</div>
-          <p className="fine">Saved as two bookings, one each way. The cost goes on the first, so it&apos;s counted once.</p>
+          <p className="fine">Saved as two bookings. The cost goes on the first, so it&apos;s counted once.</p>
         </>
       )}
       <div className="two">
@@ -376,7 +376,7 @@ export function PlanForm({ saving, onSave, onCancel }: { saving: boolean; onSave
       </div>
       <label className="check">
         <input id="pf-schengen" name="schengen" type="checkbox" defaultChecked />
-        Somewhere in Europe — count Schengen days
+        In the Schengen area (counts toward 90 days)
       </label>
       <div className="row-actions save">
         <button className="btn primary" type="submit" disabled={saving}>

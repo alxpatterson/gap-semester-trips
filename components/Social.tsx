@@ -9,7 +9,7 @@ import { fmtDate, localToday } from "@/lib/logic";
 import { convert, currencyChoices, ratesStale, totalIn, type Rates } from "@/lib/fx";
 import { allTransfers, balances, cents, nameOf, payLink, shareOf, splitEvenly, splitProblem, type Transfer } from "@/lib/split";
 import type { Booking, BookingPerson, Expense, Member, Profile, Share, Trip, TripNote } from "@/lib/types";
-import { DeleteButton } from "./ui";
+import { DeleteButton, Meta } from "./ui";
 
 // ---------- Formatting ----------
 /** Money to the cent, for splits — the budget rounds to whole units, but "you owe €33.34" shouldn't. */
@@ -66,7 +66,7 @@ export function useRates() {
 function RatesNote({ fx }: { fx: Rates }) {
   return (
     <p className="fine">
-      ≈ totals use rates from {fmtDate(fx.updated.slice(0, 10))} ({fx.source}). Amounts are owed in the currency they were paid in.
+      ≈ uses rates from {fmtDate(fx.updated.slice(0, 10))} ({fx.source}).
     </p>
   );
 }
@@ -117,7 +117,7 @@ export function Balances({
       <div className="split-head">
         <h3>Split costs</h3>
         {canEdit && (
-          <button className="btn primary small" onClick={onAdd}>
+          <button className="btn small" onClick={onAdd}>
             + Expense
           </button>
         )}
@@ -125,7 +125,7 @@ export function Balances({
 
       <div className="split-stand">
         {Object.keys(mine).length === 0 ? (
-          <span className="big">You&apos;re square</span>
+          <span className="big">All settled up</span>
         ) : (
           Object.entries(mine).map(([cur, v]) => (
             <span key={cur} className={`big ${v < 0 ? "neg" : ""}`}>
@@ -158,8 +158,8 @@ export function Balances({
               return (
                 <li key={`${t.currency}-${t.from}-${t.to}`}>
                   <span>
-                    {name(t.from)} → {name(t.to)} <b className="num">{amount(t.amount, t.currency)}</b>
-                    {same(t.from, me) && toProfile?.pay_handle && !link && <span className="fine"> · {toProfile.pay_handle}</span>}
+                    {name(t.from)} {same(t.from, me) ? "owe" : "owes"} {same(t.to, me) ? "you" : name(t.to)} <b className="num">{amount(t.amount, t.currency)}</b>
+                    {same(t.from, me) && toProfile?.pay_handle && !link && <span className="fine pay-to">{toProfile.pay_handle}</span>}
                   </span>
                   <span className="row-actions tight">
                     {link && (
@@ -192,9 +192,7 @@ export function Balances({
                 <span className="n">
                   <span className="ttl">{x.kind === "settlement" ? `${name(x.paid_by)} paid ${name(x.shares[0]?.email ?? "")} back` : x.title || "Expense"}</span>
                   {x.kind !== "settlement" && (
-                    <span className="sub">
-                      {`${name(x.paid_by)} paid · split ${x.shares.length} way${x.shares.length > 1 ? "s" : ""}${myPart ? ` · your share ${amount(myPart, x.currency)}` : ""}`}
-                    </span>
+                    <Meta className="sub" items={[`${name(x.paid_by)} paid`, myPart > 0 && `Your share ${amount(myPart, x.currency)}`]} />
                   )}
                 </span>
                 <span className="num">{amount(Number(x.amount), x.currency)}</span>
@@ -358,7 +356,7 @@ export function ExpenseForm({
     <form className="f" onSubmit={submit}>
       {!settlement && (
         <label>
-          What
+          Name
           <input name="title" required maxLength={100} defaultValue={expense?.title ?? ""} placeholder="Dinner in Trastevere" />
         </label>
       )}
@@ -596,7 +594,7 @@ export function TripSocial({
           <div className="row-actions">
             <span className="num">
               {tripCosts.length
-                ? `${Object.entries(byCur).map(([c, v]) => amount(v, c)).join(" + ")} over ${tripCosts.length} expense${tripCosts.length > 1 ? "s" : ""}`
+                ? Object.entries(byCur).map(([c, v]) => amount(v, c)).join(" + ")
                 : "Nothing split yet"}
             </span>
             {canEdit && (
@@ -612,12 +610,9 @@ export function TripSocial({
         <>
           <div className="section-t">Notes</div>
           <ul className="tnotes">
-            {tripNotes.length === 0 && <li className="empty">Meeting points, who&apos;s bringing what, door codes…</li>}
             {tripNotes.map((n) => (
               <li key={n.id}>
-                <span className="who">
-                  {name(n.author)} · {fmtDate(n.created_at.slice(0, 10))}
-                </span>
+                <Meta className="who" items={[name(n.author), fmtDate(n.created_at.slice(0, 10))]} />
                 <span className="body">{n.body}</span>
                 {same(n.author, me) && canEdit && (
                   <button className="x small" aria-label="Delete note" onClick={() => onDeleteNote(n.id)}>
@@ -637,7 +632,7 @@ export function TripSocial({
               }}
             >
               <input aria-label="Add a note" placeholder="Meet at the station at 9" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
-              <button className="btn primary" disabled={saving || !note.trim()}>
+              <button className="btn" disabled={saving || !note.trim()}>
                 Post
               </button>
             </form>
@@ -647,10 +642,8 @@ export function TripSocial({
 
       {canShare && (
         <>
-          <div className="section-t">Friends</div>
           {!sharing ? (
             <div className="row-actions">
-              <span className="fine">Friends can add bookings and split costs.</span>
               <button className="btn small" onClick={() => setSharing(true)}>
                 Share this trip
               </button>
@@ -676,8 +669,8 @@ export function TripSocial({
               <p className="fine">
                 This moves {trip.title}
                 {tripBookings ? ` and its ${tripBookings} booking${tripBookings > 1 ? "s" : ""}` : ""} into a new shared trip. It still shows
-                on your calendar, and everyone on this plan keeps access. The people above can edit it, and get in by
-                signing in with Google using that email. You can&apos;t undo this from the app.
+                on your calendar, and everyone on this trip keeps access. The people above can edit it once they sign in with
+                Google using that email. You can&apos;t undo this from the app.
               </p>
               <div className="row-actions">
                 <button className="btn primary" disabled={saving}>
@@ -711,9 +704,8 @@ export function ProfileForm({
   if (!open)
     return (
       <div className="row-actions">
-        {profile?.pay_handle && <span>Paid via {profile.pay_handle}</span>}
         <button className="btn small" onClick={() => setOpen(true)}>
-          Edit name
+          Edit profile
         </button>
       </div>
     );

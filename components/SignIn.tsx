@@ -58,7 +58,7 @@ export function SetupNeeded() {
   return (
     <main className="center">
       <div className="card">
-        <h1>Almost there</h1>
+        <h1>Setup needed</h1>
         <p>
           This app needs its Supabase settings. Add <code>NEXT_PUBLIC_SUPABASE_URL</code> and <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in Vercel →
           Project → Settings → Environment Variables (or in <code>.env.local</code> when running locally), then redeploy.
@@ -105,8 +105,8 @@ export function Onboarding({ sb, email, onCreated }: { sb: SupabaseClient; email
       <div className="card">
         <h1>Set up your trip</h1>
         <p>
-          Signed in as <strong>{email}</strong>. If someone shared their trip with you instead, ask them to add this exact email under People —
-          then sign in again rather than filling this in.
+          Signed in as <strong>{email}</strong>. If you&apos;re joining someone else&apos;s trip, ask them to add this email under People,
+          then sign in again.
         </p>
         <form className="f" onSubmit={create}>
           <label>
@@ -114,7 +114,7 @@ export function Onboarding({ sb, email, onCreated }: { sb: SupabaseClient; email
             <input id="ob-invite" required value={invite} onChange={(e) => setInvite(e.target.value)} placeholder="TRIP-XXXX" />
           </label>
           <label>
-            What are you calling it?
+            Trip name
             <input id="ob-name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Summer in Japan" />
           </label>
           <div className="two">
@@ -145,7 +145,7 @@ export function Onboarding({ sb, email, onCreated }: { sb: SupabaseClient; email
           </div>
           {error && <p style={{ color: "var(--alert)" }}>{error}</p>}
           <button className="btn primary" disabled={busy}>
-            {busy ? "Setting up…" : "Create my trip"}
+            {busy ? "Creating…" : "Create trip"}
           </button>
         </form>
         <button className="btn ghost small" onClick={() => sb.auth.signOut()}>

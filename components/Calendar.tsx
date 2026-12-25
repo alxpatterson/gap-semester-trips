@@ -42,7 +42,7 @@ import {
   type PlanRange,
 } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { Skeleton, SmallIcon, StatusMark, TypeTile } from "./ui";
+import { Meta, Skeleton, SmallIcon, StatusMark, TypeTile } from "./ui";
 
 
 /**
@@ -335,7 +335,7 @@ export function CalendarPanel({
             <span className="c-events"><i><SmallIcon of="activity" /></i>Event</span>
           </>
         )}
-        <span className="note">Striped = still an idea</span>
+        <span className="note">Striped: idea</span>
       </div>
     </div>
   );
@@ -377,7 +377,7 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
       {here.map((t) => (
         <div key={t.id} className={`peek-trip k-trip ${t.status === "idea" ? "idea" : ""}`}>
           <span className="t">{t.title}</span>
-          <span className="d">{[t.place, fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
+          <Meta className="d" items={[t.place, fmtRange(t.start_date, t.end_date)]} />
         </div>
       ))}
       {stays.length > 0 && (
@@ -387,11 +387,10 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
               <TypeTile type="stay" />
               <span className="n">
                 <span className="ttl">{b.title}</span>
-                <span className="sub">
-                  {[phase === "in" ? (b.time ? `Check in ${b.time}` : "Check in") : phase === "out" ? "Check out" : `Night ${night} of ${nights(b)}`, b.provider]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
+                <Meta
+                  className="sub"
+                  items={[phase === "in" ? (b.time ? `Check in ${b.time}` : "Check in") : phase === "out" ? "Check out" : `Night ${night} of ${nights(b)}`, b.provider]}
+                />
               </span>
               <StatusMark b={b} small />
             </div>
@@ -403,13 +402,12 @@ function DayPeek({ day, rect, trips, bookings }: { day: string; rect: DOMRect; t
           <TypeTile type={b.type} />
           <span className="n">
             <span className="ttl">{b.title}</span>
-            <span className="sub">{[clockRange(b) || BOOKING_TYPES[b.type], b.provider].filter(Boolean).join(" · ")}</span>
+            <Meta className="sub" items={[clockRange(b) || BOOKING_TYPES[b.type], b.provider]} />
           </span>
           <StatusMark b={b} small />
         </div>
       ))}
       {!here.length && !items.length && !stays.length && <p className="anone">Nothing planned yet.</p>}
-      <p className="peek-hint">Click for the hour-by-hour</p>
     </div>
   );
 }
@@ -534,7 +532,7 @@ function DayView({
             {here.map((t) => (
               <button key={t.id} className={`atrip k-trip ${t.status === "idea" ? "idea" : ""}`} onClick={() => onTrip(t.id)}>
                 <span className="t"><SmallIcon of="trip" />{t.start_date === anchor ? `Arrive in ${t.place || t.title}` : t.title}</span>
-                <span className="d">{[t.place || KINDS[t.kind], fmtRange(t.start_date, t.end_date)].filter(Boolean).join(" · ")}</span>
+                <Meta className="d" items={[t.start_date === anchor && t.place ? t.title : t.place || KINDS[t.kind], fmtRange(t.start_date, t.end_date)]} />
               </button>
             ))}
           </div>
@@ -553,7 +551,7 @@ function DayView({
               <TypeTile type="stay" />
               <span className="n">
                 <span className="ttl">{b.title}</span>
-                <span className="sub">{[...when, b.provider].filter(Boolean).join(" · ")}</span>
+                <Meta className="sub" items={[...when, b.provider]} />
               </span>
               <StatusMark b={b} small />
             </button>
@@ -576,9 +574,9 @@ function DayView({
               const height = Math.max(at(end) - at(start) - 2, DAY_TITLE + 2);
               const top = Math.min(at(start) + 1, at(hi) - height);
               const short = height - 8 < DAY_TITLE + DAY_SUB;
-              const sub = [b.provider, Number(b.cost) > 0 ? money(b.cost, currency) : ""].filter(Boolean).join(" · ");
+              const sub = [b.provider, Number(b.cost) > 0 ? money(b.cost, currency) : ""].filter(Boolean);
               const room = height - 8 - DAY_SUB; // less the padding and the time
-              const showSub = !!sub && room >= 2 * DAY_TITLE + DAY_SUB;
+              const showSub = sub.length > 0 && room >= 2 * DAY_TITLE + DAY_SUB;
               const lines = Math.max(1, Math.floor((room - (showSub ? DAY_SUB : 0)) / DAY_TITLE));
               return (
                 <button
@@ -586,7 +584,7 @@ function DayView({
                   className={`hblock ${cols > 1 ? "pair" : ""} c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""} ${fromBefore ? "cut-top" : ""} ${intoAfter ? "cut-bot" : ""}`}
                   style={{ top, height, left: `${(col / cols) * 100}%`, width: `calc(${100 / cols}% - 4px)`, "--lines": lines } as CSSProperties}
                   onClick={() => onBooking(b.id)}
-                  title={[`${titleWithStatus(b)} · ${when}${guessed ? " (no time set)" : ""}`, sub].filter(Boolean).join(" · ")}
+                  title={[`${titleWithStatus(b)}, ${when}${guessed ? " (no time set)" : ""}`, ...sub].join(", ")}
                 >
                   <span className="ttl">
                     <SmallIcon of={b.type} />
@@ -601,7 +599,7 @@ function DayView({
                       <StatusMark b={b} small />
                     </span>
                   )}
-                  {!short && showSub && <span className="sub">{sub}</span>}
+                  {!short && showSub && <Meta className="sub" items={sub} />}
                 </button>
               );
             })}
@@ -696,7 +694,7 @@ function WeekGrid({
                     key={t.id}
                     className={`bar k-trip ${t.status === "idea" ? "idea" : ""} ${first ? "s" : ""} ${last || col === 6 ? "e" : ""} ${opens ? "" : "cont"}`}
                     style={opens ? ({ "--run": runOf(stopIds, t.id, col).days * stops[col + 1].length } as CSSProperties) : undefined}
-                    title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
+                    title={`${t.title}, ${fmtRange(t.start_date, t.end_date)}`}
                     onClick={() => onTrip(t.id)}
                   >
                     {/* Repeated per column so a scrolled phone still names the tab; once the whole week fits, one name runs along it. */}
@@ -729,7 +727,7 @@ function WeekGrid({
                         <button
                           key={b.id}
                           className={`bar sbar c-stays ${first ? "s" : ""} ${out || col === 6 ? "e" : ""}`}
-                          title={`${titleWithStatus(b)} · ${fmtRange(b.date, b.end_date)}`}
+                          title={`${titleWithStatus(b)}, ${fmtRange(b.date, b.end_date)}`}
                           aria-label={titleWithStatus(b)}
                           onClick={() => onBooking(b.id)}
                         />
@@ -801,7 +799,7 @@ function WeekGrid({
                   key={b.id}
                   className={`wbk tblk ${cols > 1 ? "pair" : ""} c-${categoryOf(b.type)} ${guessed ? "guessed" : ""} ${short ? "short" : ""}`}
                   style={{ top, height: h - 2, left: `calc(${(c / cols) * 100}% + 2px)`, width: `calc(${100 / cols}% - 4px)`, "--line-h": `${line}px`, "--lines": lines } as CSSProperties}
-                  title={`${titleWithStatus(b)} · ${when}${guessed ? " (no time set)" : ""}`}
+                  title={`${titleWithStatus(b)}, ${when}${guessed ? " (no time set)" : ""}`}
                   onClick={() => onBooking(b.id)}
                 >
                   <span className="n">
@@ -968,7 +966,7 @@ function MonthGrid({
                   <button
                     key={t.id}
                     className={`bar k-trip ${t.status === "idea" ? "idea" : ""} ${n === a ? "s" : ""} ${n === b || col === 6 ? "e" : ""}`}
-                    title={`${t.title} · ${fmtRange(t.start_date, t.end_date)}`}
+                    title={`${t.title}, ${fmtRange(t.start_date, t.end_date)}`}
                     onClick={() => onTrip(t.id)}
                   >
                     {showLabel && !narrow && <SmallIcon of="trip" />}
@@ -988,14 +986,12 @@ function MonthGrid({
 
 export function TripRail({
   trips,
-  bookings,
   loaded,
   today,
   onTrip,
   sharedIn,
 }: {
   trips: Trip[];
-  bookings: Booking[];
   loaded: boolean;
   today: string;
   onTrip: (id: string) => void;
@@ -1014,18 +1010,13 @@ export function TripRail({
           </li>
         )}
         {list.map((t) => {
-          const n = bookings.filter((b) => b.trip_id === t.id).length;
           const past = !!tripEnd(t) && tripEnd(t)! < today;
           return (
             <li key={t.id}>
               <button className={`trip-item ${past ? "past" : ""}`} onClick={() => onTrip(t.id)}>
                 <span className="t">{t.title}</span>
                 <span className={`state ${t.status}`}>{t.status}</span>
-                <span className="d">
-                  {sharedIn?.[t.id] && "Shared · "}
-                  {t.start_date ? fmtRange(t.start_date, t.end_date) : "No dates yet"}
-                  {n > 0 && ` · ${n} booking${n > 1 ? "s" : ""}`}
-                </span>
+                <Meta className="d" items={[t.start_date ? fmtRange(t.start_date, t.end_date) : "No dates yet", sharedIn?.[t.id] && "Shared"]} />
               </button>
             </li>
           );

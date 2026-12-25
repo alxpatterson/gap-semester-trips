@@ -33,7 +33,7 @@ export default function GoogleCalendar({ sb, planId, online, toast }: { sb: Supa
       // A refusal without the rest of the picture leaves what was known in place.
       setState((was) => (r.on || r.connect ? r : { ...was!, error: r.error }));
       const n = r.result ? r.result.added + r.result.changed + r.result.removed : 0;
-      if (r.result) setNote(`Up to date: ${r.result.total} events${n ? `, ${n} just updated` : ""}.`);
+      if (r.result) setNote(n ? `Updated ${n} event${n === 1 ? "" : "s"}.` : "Up to date.");
     } catch {
       setNote("Couldn't reach the server.");
     }
@@ -64,15 +64,15 @@ export default function GoogleCalendar({ sb, planId, online, toast }: { sb: Supa
       <div className="section-t">Google Calendar</div>
       <p className="empty" style={{ padding: 0 }}>
         {shown
-          ? "Trips and bookings are written to your Google calendar as soon as they change. Edit them here, not there: changes made in Google don’t come back."
+          ? "This trip is on your Google calendar. Edit it here: changes made in Google don’t come back."
           : mine
-            ? "Your Google Calendar is connected, but this trip isn’t on it."
-            : "Put this trip in your own Google Calendar, updated as soon as anything changes. The app makes a separate calendar for it and can’t see your others."}
-        {mine && " Trips shared with you are always included."}
+            ? "This trip isn’t on your Google calendar."
+            : "Adds this trip to a separate calendar in your Google account and keeps it up to date. The app can’t see your other calendars."}
+        {mine?.shared && " Trips shared with you are always included."}
       </p>
       <div className="row-actions">
         {!state.on && (!mine || error) && (
-          <button className="btn small primary" disabled={off} onClick={connect}>
+          <button className="btn small" disabled={off} onClick={connect}>
             {busy === "connect" ? "Opening Google…" : mine || error ? "Connect again" : "Connect Google Calendar"}
           </button>
         )}

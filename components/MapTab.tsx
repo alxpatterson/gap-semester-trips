@@ -5,7 +5,7 @@ import { fmtDate, fmtRange, money, tripEnd } from "@/lib/logic";
 import { countryName, goalProgress, searchCountries, MARK_LABELS, MARKS, VISIT_LABELS, visitLabel, type CountryVisit, type VisitStatus } from "@/lib/places";
 import type { Booking, MarkKind, Trip } from "@/lib/types";
 import type { WorldMapProps } from "./WorldMap";
-import { Skeleton, StatusMark, TypeTile } from "./ui";
+import { Meta, Skeleton, StatusMark, TypeTile } from "./ui";
 
 /**
  * The Map tab: the world across the whole tab with every country a trip touches coloured in, a
@@ -77,9 +77,6 @@ export default function MapTab({
   onAddTrip: (place: string) => void;
 }) {
   const been = visits.filter((v) => v.status === "been" || v.status === "now");
-  const ahead = visits.filter((v) => v.status === "booked");
-  const days = visits.reduce((sum, v) => sum + (v.status === "been" || v.status === "now" ? v.days : 0), 0);
-  const progress = goalProgress(been.length, goal);
 
   // Picking from the list flies the map to that country; the count is what re-triggers it, so
   // picking the same one twice brings the map back rather than doing nothing.
@@ -101,21 +98,7 @@ export default function MapTab({
           <div className="map-stats">
             <div className="stat">
               <b>{loaded ? been.length : "–"}</b>
-              <span>countries visited</span>
-            </div>
-            {progress && (
-              <div className="stat">
-                <b>{loaded ? `${progress.pct}%` : "–"}</b>
-                <span>of your {progress.goal}</span>
-              </div>
-            )}
-            <div className="stat">
-              <b>{loaded ? days : "–"}</b>
-              <span>days away</span>
-            </div>
-            <div className="stat">
-              <b>{loaded ? ahead.length : "–"}</b>
-              <span>still to come</span>
+              <span>{been.length === 1 ? "country visited" : "countries visited"}</span>
             </div>
           </div>
           {/* Just this trip, or everywhere you've been — only worth asking once there's a choice. */}
@@ -169,14 +152,11 @@ export default function MapTab({
       </div>
 
       <aside className="panel rail">
-        <h3>
-          Countries <span className="n">{loaded ? visits.length : ""}</span>
-        </h3>
+        <h3>Countries</h3>
         {!loaded && <Skeleton rows={5} />}
         {loaded && visits.length === 0 && (
           <p className="empty">
-            <strong>Nothing on the map yet.</strong> Put a city or country in a trip&apos;s <strong>Where</strong> box and it&apos;ll appear
-            here.
+            <strong>No countries yet.</strong> Add a city or country to a trip&apos;s <strong>Where</strong> box to see it on the map.
           </p>
         )}
         <ul className="country-grid">
@@ -186,11 +166,7 @@ export default function MapTab({
                 <span className={`sw v-${v.status}`} />
                 <span className="t">{v.name}</span>
                 <span className="state">{visitLabel(v)}</span>
-                <span className="d">
-                  {v.trips.length ? `${v.trips.length} trip${v.trips.length > 1 ? "s" : ""}` : "No trips"}
-                  {v.days > 0 && ` · ${v.days} day${v.days > 1 ? "s" : ""}`}
-                  {v.first && ` · ${fmtRange(v.first, v.last)}`}
-                </span>
+                <Meta className="d" items={[v.first && fmtRange(v.first, v.last), v.days > 0 && `${v.days} day${v.days > 1 ? "s" : ""}`]} />
               </button>
             </li>
           ))}
@@ -204,8 +180,7 @@ export default function MapTab({
         <aside className="panel rail">
           <h3>Not on the map</h3>
           <p className="fine">
-            No country could be read out of {unplaced.length === 1 ? "this trip" : "these trips"}. Add a city or country to the{" "}
-            <strong>Where</strong> box and {unplaced.length === 1 ? "it" : "they"}&apos;ll appear.
+            Add a city or country to the <strong>Where</strong> box to show {unplaced.length === 1 ? "this trip" : "these trips"}.
           </p>
           <ul className="country-grid">
             {unplaced.map((t) => (
@@ -242,10 +217,10 @@ export function MapCanvas(props: WorldMapProps) {
   }, []);
 
   if (Map) return <Map {...props} />;
-  return (
-    <div className="wm wm-waiting">
-      {failed ? "The map couldn't load. It needs to be opened once with a connection before it works offline." : "Loading the map…"}
-    </div>
+  return failed ? (
+    <div className="wm wm-waiting">The map couldn&apos;t load. Open it once with a connection and it will work offline.</div>
+  ) : (
+    <div className="wm wm-waiting loading" role="status" aria-label="Loading the map" />
   );
 }
 
@@ -316,22 +291,7 @@ export function CountryPopup({
         </div>
       ) : (
         <div className="wm-pop-body">
-          <p className="wm-pop-sum">
-            <b>{visit.trips.length}</b> trip{visit.trips.length > 1 ? "s" : ""}
-            {visit.days > 0 && (
-              <>
-                {" · "}
-                <b>{visit.days}</b> day{visit.days > 1 ? "s" : ""}
-              </>
-            )}
-            {here.length > 0 && (
-              <>
-                {" · "}
-                <b>{here.length}</b> booking{here.length > 1 ? "s" : ""}
-                {spent > 0 && ` · ${money(spent, currency)}`}
-              </>
-            )}
-          </p>
+          <Meta className="wm-pop-sum" items={[visit.days > 0 && `${visit.days} day${visit.days > 1 ? "s" : ""}`, spent > 0 && `${money(spent, currency)} in bookings`]} />
 
           <ul className="trip-list">
             {[...visit.trips]
@@ -341,10 +301,7 @@ export function CountryPopup({
                   <button className={`trip-item ${tripEnd(t) && tripEnd(t)! < today ? "past" : ""}`} onClick={() => onTrip(t.id)}>
                     <span className="t">{t.title}</span>
                     <span className={`state ${t.status}`}>{t.status}</span>
-                    <span className="d">
-                      {sharedIn[t.id] && "Shared · "}
-                      {t.start_date ? fmtRange(t.start_date, t.end_date) : "No dates yet"}
-                    </span>
+                    <Meta className="d" items={[t.start_date ? fmtRange(t.start_date, t.end_date) : "No dates yet", sharedIn[t.id] && "Shared"]} />
                   </button>
                 </li>
               ))}
@@ -354,7 +311,7 @@ export function CountryPopup({
 
           {here.length > 0 && <div className="section-t">Bookings</div>}
           {here.length === 0 && allShared && (
-            <p className="fine">These are shared trips — their bookings live in the plan they&apos;re shared in.</p>
+            <p className="fine">Open a trip to see its bookings.</p>
           )}
           <div className="country-bk">
             {here.map((b) => (
@@ -362,10 +319,7 @@ export function CountryPopup({
                 <TypeTile type={b.type} />
                 <span className="n">
                   <span className="ttl">{b.title}</span>
-                  <span className="sub">
-                    {b.date ? fmtDate(b.date) : "No date"}
-                    {Number(b.cost) > 0 && ` · ${money(b.cost, currency)}`}
-                  </span>
+                  <Meta className="sub" items={[b.date ? fmtDate(b.date) : "No date", Number(b.cost) > 0 && money(b.cost, currency)]} />
                 </span>
                 <StatusMark b={b} />
               </button>
@@ -491,11 +445,11 @@ function GoalBar({ been, goal, canEdit, onGoal }: { been: number; goal: number |
       <span className="goal-note">
         {progress.met ? (
           <>
-            <b>{been}</b> of {progress.goal} — goal met
+            Goal of <b>{progress.goal}</b> met
           </>
         ) : (
           <>
-            <b>{progress.left}</b> to go
+            Goal <b>{progress.goal}</b>
           </>
         )}
       </span>

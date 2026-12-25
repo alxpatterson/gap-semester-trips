@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { fmtDate, fmtRange, money, timeSpan, type PlanRange } from "@/lib/logic";
 import { importPrompt, readImport, templateCsv, widenedRange, type Imported } from "@/lib/import";
 import type { Booking, Plan, Trip } from "@/lib/types";
-import { StatusMark, TypeTile } from "./ui";
+import { Meta, StatusMark, TypeTile } from "./ui";
 
 const count = (n: number, what: string) => `${n} ${what}${n === 1 ? "" : "s"}`;
 
@@ -108,9 +108,7 @@ export default function ImportPlan({
                     <span>
                       {b.title}
                       <br />
-                      <span className="fine">
-                        {[b.date ? fmtRange(b.date, b.end_date) : "No date", timeSpan(b), b.cost ? money(b.cost, currency) : ""].filter(Boolean).join(" · ")}
-                      </span>
+                      <Meta className="fine" items={[b.date ? fmtRange(b.date, b.end_date) : "No date", timeSpan(b), b.cost ? money(b.cost, currency) : ""]} />
                     </span>
                     <StatusMark b={b} />
                   </li>
@@ -135,7 +133,7 @@ export default function ImportPlan({
 
   return (
     <div className="imp">
-      <p>Planned it in a spreadsheet, a doc or a group chat? Claude can turn it into a file this app reads.</p>
+      <p>Claude can turn a spreadsheet, doc or notes into a file this app reads.</p>
       <ol className="imp-steps">
         <li>
           <b>1. Copy the prompt</b>
@@ -144,7 +142,7 @@ export default function ImportPlan({
               Copy prompt
             </button>
             <button className="btn" aria-expanded={showPrompt} onClick={() => setShowPrompt(!showPrompt)}>
-              {showPrompt ? "Hide it" : "Read it"}
+              {showPrompt ? "Hide prompt" : "Show prompt"}
             </button>
           </div>
           {showPrompt && (
@@ -155,7 +153,7 @@ export default function ImportPlan({
         </li>
         <li>
           <b>2. Give it to Claude with your plan</b>
-          <p className="fine">Paste the prompt, then attach or paste your spreadsheet, doc or notes. Claude gives you back a CSV file.</p>
+          <p className="fine">Paste the prompt and attach your plan. Claude gives you back a CSV file.</p>
           <div className="row-actions">
             <a className="btn" href="https://claude.ai/new" target="_blank" rel="noreferrer">
               Open Claude
@@ -194,7 +192,7 @@ export default function ImportPlan({
             </label>
             {text.trim() && (
               <div className="row-actions">
-                <button className="btn">Look it over</button>
+                <button className="btn">Preview import</button>
               </div>
             )}
           </form>
@@ -205,10 +203,10 @@ export default function ImportPlan({
           )}
         </li>
       </ol>
-      <p className="fine">You&apos;ll see everything before it&apos;s added. Rather fill it in yourself? Start from the template.</p>
+      <p className="fine">You can check everything before it&apos;s added. To fill in the file yourself, start from the template.</p>
       <div className="row-actions">
         <button className="btn small" type="button" onClick={template}>
-          Download the template
+          Download template
         </button>
       </div>
     </div>

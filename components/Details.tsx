@@ -2,7 +2,7 @@
 
 import { BOOKING_STATUSES, BOOKING_TYPES, bookingWhen, dayNum, fmtDate, fmtRange, KINDS, money, timeSpan, tripBookingGroups, tripEnd } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { AddToCalendar, CopyCode, DeleteButton, StatusMark, TypeTile } from "./ui";
+import { AddToCalendar, CopyCode, DeleteButton, Meta, StatusMark, TypeTile } from "./ui";
 
 /** Bookings as tappable rows: under a trip, and in the list the Home plan opens for food & events. */
 export function BookingRows({ items, onOpen, who }: { items: Booking[]; onOpen: (id: string) => void; who?: (bookingId: string) => string[] }) {
@@ -15,7 +15,7 @@ export function BookingRows({ items, onOpen, who }: { items: Booking[]; onOpen: 
             <TypeTile type={b.type} />
             <span className="n">
               <span className="ttl">{b.title}</span>
-              <span className="sub">{[b.date ? fmtDate(b.date) : "No date", timeSpan(b), BOOKING_TYPES[b.type]].filter(Boolean).join(" · ")}</span>
+              <Meta className="sub" items={[b.date ? fmtDate(b.date) : "No date", timeSpan(b)]} />
               {!!people?.length && <span className="sub">{people.join(", ")}</span>}
             </span>
             <StatusMark b={b} />
@@ -57,7 +57,7 @@ export function TripDetail({
         <dt>Type</dt>
         <dd>{KINDS[trip.kind]}</dd>
         <dt>Dates</dt>
-        <dd className="mono">{trip.start_date ? `${fmtRange(trip.start_date, trip.end_date)} · ${days} day${days > 1 ? "s" : ""}` : "Not set"}</dd>
+        <dd className="num">{trip.start_date ? `${fmtRange(trip.start_date, trip.end_date)} (${days} day${days > 1 ? "s" : ""})` : "Not set"}</dd>
         {trip.place && (
           <>
             <dt>Where</dt>
@@ -79,13 +79,12 @@ export function TripDetail({
       </dl>
       {external && (
         <div className="row-actions">
-          <span className="fine">Shared trip · its bookings, notes and costs live in {external.name}.</span>
+          <span className="fine">Its bookings, notes and costs are in {external.name}.</span>
           <button className="btn primary small" onClick={external.onOpen}>
             Open shared trip
           </button>
         </div>
       )}
-      {!external && <div className="section-t">Bookings</div>}
       {!external && (
         <div className="trip-groups">
           {groups.length === 0 && <p className="empty" style={{ padding: "4px 0" }}>No bookings on this trip yet.</p>}
@@ -137,7 +136,7 @@ export function BookingDetail({
         <dt>Type</dt>
         <dd>{BOOKING_TYPES[b.type]}</dd>
         <dt>When</dt>
-        <dd className="mono">{bookingWhen(b)}</dd>
+        <dd className="num">{bookingWhen(b)}</dd>
         {trip && (
           <>
             <dt>Trip</dt>
@@ -161,9 +160,9 @@ export function BookingDetail({
         {Number(b.cost) > 0 && (
           <>
             <dt>Cost</dt>
-            <dd className="mono">
+            <dd className="num">
               {money(b.cost, currency)}
-              {!b.counts_in_budget && " · not counted in budget"}
+              {!b.counts_in_budget && " (not counted in budget)"}
             </dd>
           </>
         )}

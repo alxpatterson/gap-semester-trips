@@ -64,6 +64,7 @@ others wrote them down, reworded, with what applying them to this app taught.
 
 - `.state` is an ordinary status or role, as words. `.pill.tag` is the "To book" tag, the only one a
   booking gets (`StatusMark`). `.chip` with `bad` or `warn` is a sync that needs a look.
+- `Meta` in `components/ui.tsx` puts small facts side by side with space between, never "·".
 - `Skeleton` in `components/ui.tsx` is the only loading state for lists.
 - `.row-actions.save` pins Save to the bottom of a form in a sheet; put the form's error inside it as
   `.err`.

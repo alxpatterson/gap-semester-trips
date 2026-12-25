@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase";
 import { planCurrencies } from "@/lib/fx";
-import { canEditPlan, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView } from "@/lib/logic";
+import { CAL_VIEWS, canEditPlan, CATEGORIES, fmtRange, guessBookingType, initialAnchor, localToday, money, MONTHS, planRange, type CalView } from "@/lib/logic";
 import { countryVisits, schengenOf } from "@/lib/places";
 import type { Booking, BookingPerson, Category, CountryMark, Expense, MarkKind, Member, MemberRole, Plan, PlanKind, Profile, SyncStatus, Task, Trip, TripNote } from "@/lib/types";
 import { nameOf } from "@/lib/split";
@@ -28,7 +28,7 @@ import PickUsername from "./PickUsername";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
 import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
-import { Face, Sheet, Skeleton, useToast } from "./ui";
+import { Face, Meta, Sheet, Skeleton, useToast } from "./ui";
 
 /** Several bookings opened together, from one cell of the Home plan table. */
 type BookingList = { title: string; ids: string[] };
@@ -69,6 +69,12 @@ const NO_SOCIAL: Social = { on: false, members: [], profiles: [], expenses: [], 
 /** Countries marked by hand (0012). Like the social tables, off until the migration has run. */
 type Marks = { on: boolean; rows: CountryMark[] };
 const NO_MARKS: Marks = { on: false, rows: [] };
+
+const TABS = ["home", "cal", "map", "book", "friends"] as const;
+type Tab = (typeof TABS)[number];
+/** A choice kept in the address, or the usual one when it isn't there or isn't known. */
+const fromUrl = <T extends string>(key: string, known: readonly T[], usual: T): T =>
+  known.find((k) => k === new URLSearchParams(window.location.search).get(key)) ?? usual;
 
 /** Which trips the map counts: just this one, or every trip this person is on. */
 export type MapScope = "plan" | "all";
@@ -257,11 +263,18 @@ function PlanView({
   }, [planId]);
 
   const today = localToday();
-  const [tab, setTab] = useState<"home" | "cal" | "map" | "book" | "friends">("home");
-  const [calView, setCalView] = useState<CalView>("month");
+  const [tab, setTab] = useState<Tab>(() => fromUrl("tab", TABS, "home"));
+  const [calView, setCalView] = useState<CalView>(() => fromUrl("view", CAL_VIEWS.map(([v]) => v), "month"));
   const [anchor, setAnchor] = useState<string | null>(null);
-  const [category, setCategory] = useState<CategoryFilter>("all");
-  const [status, setStatus] = useState<StatusFilter>("all");
+  const [category, setCategory] = useState<CategoryFilter>(() => fromUrl("type", ["all", ...CATEGORIES.map(([k]) => k)], "all"));
+  const [status, setStatus] = useState<StatusFilter>(() => fromUrl("status", ["all", "booked", "walkin", "todo"], "all"));
+  // The tab and its filters stay in the address, so a refresh or a shared link opens the same view.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const keep = { tab: tab !== "home" && tab, view: tab === "cal" && calView !== "month" && calView, type: tab === "book" && category !== "all" && category, status: tab === "book" && status !== "all" && status };
+    for (const [k, v] of Object.entries(keep)) v ? url.searchParams.set(k, v) : url.searchParams.delete(k);
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [tab, calView, category, status]);
   const [view, setView] = useState<View>(null);
   const [saving, setSaving] = useState(false);
   const { toast, node: toastNode } = useToast();
@@ -702,7 +715,11 @@ function PlanView({
     const cls = sync.last_error ? "bad" : isStale || sync.review > 0 ? "warn" : "";
     const title = sync.last_error
       ? `Last sync had a problem: ${sync.last_error}`
-      : `Last sync added ${sync.added}, updated ${sync.updated}${sync.review ? `, ${sync.review} to check` : ""}. Runs daily.`;
+      : sync.review > 0
+        ? `${sync.review} booking${sync.review === 1 ? "" : "s"} to check`
+        : isStale
+          ? "It should run every day. Check the task in Claude."
+          : "";
     syncLine = (
       <>
         <div className="section-t">Gmail sync</div>
@@ -713,9 +730,9 @@ function PlanView({
               Synced {MONTHS[t.getMonth()]} {t.getDate()}
             </span>
           ) : (
-            <span>Synced {MONTHS[t.getMonth()]} {t.getDate()}.</span>
+            <span>Synced {MONTHS[t.getMonth()]} {t.getDate()}</span>
           )}
-          <span className="empty" style={{ padding: 0 }}>{title}</span>
+          {title && <span>{title}</span>}
         </div>
         {syncSetup && <div className="row-actions">{syncSetup}</div>}
       </>
@@ -867,13 +884,12 @@ function PlanView({
     const ends = end === start ? null : end;
     sheet = (
       <Sheet title={fmtRange(start, end)} onClose={() => setView(null)}>
-        <p className="empty" style={{ padding: 0 }}>What are you adding?</p>
         <div className="row-actions">
           <button className="btn primary" onClick={() => setView({ kind: "trip-form", trip: { start_date: start, end_date: ends } })}>
-            A trip
+            Add a trip
           </button>
           <button className="btn" onClick={() => setView({ kind: "booking-form", booking: { date: start, end_date: ends, type: "activity" } })}>
-            A booking or event
+            Add a booking
           </button>
         </div>
       </Sheet>
@@ -929,7 +945,7 @@ function PlanView({
             </button>
           )}
         </div>
-        <div className="section-t">Trip settings{plan ? ` · ${plan.name}` : ""}</div>
+        <div className="section-t">Trip settings</div>
         <PlanSettings sb={sb} plan={plan} canEdit={canEdit} onSaved={load} toast={toast} />
         {plan && <GoogleCalendar key={planId} sb={sb} planId={planId} online={online} toast={toast} />}
         {plan && <CalendarFeed sb={sb} plan={plan} canEdit={canEdit} onRotated={load} toast={toast} />}
@@ -1021,7 +1037,7 @@ function PlanView({
         </div>
         <div className="actions">
           {canEdit && (
-            <button className="btn primary" onClick={() => setView({ kind: "trip-form" })}>
+            <button className={`btn ${tab === "book" || tab === "friends" ? "" : "primary"}`} onClick={() => setView({ kind: "trip-form" })}>
               + Trip
             </button>
           )}
@@ -1040,7 +1056,9 @@ function PlanView({
         </div>
       )}
 
-      {tab === "friends" && friends ? (
+      {tab === "friends" && !friends ? (
+        <Skeleton rows={4} />
+      ) : tab === "friends" && friends ? (
         <Friends sb={sb} data={friends} online={online} reload={loadFriends} onSettings={() => setView({ kind: "friends-settings" })} toast={toast} />
       ) : tab === "map" ? (
         <MapTab
@@ -1096,8 +1114,8 @@ function PlanView({
         <div className="home">
         {loaded && canEdit && !trips.length && !bookings.length && (
           <div className="banner install">
-            <span>Already planned this in a spreadsheet or a doc? Bring it in.</span>
-            <button className="btn small primary" onClick={() => setView({ kind: "import" })}>
+            <span>Bring in a plan from a spreadsheet or doc.</span>
+            <button className="btn small" onClick={() => setView({ kind: "import" })}>
               Import a plan
             </button>
           </div>
@@ -1170,7 +1188,6 @@ function PlanView({
             )}
             <TripRail
               trips={allTrips}
-              bookings={bookings}
               loaded={loaded}
               today={today}
               sharedIn={sharedIn}
@@ -1226,10 +1243,7 @@ function PlanSettings({
   if (!open)
     return (
       <div className="row-actions">
-        <span className="empty" style={{ padding: 0 }}>
-          {plan.start_date && plan.end_date ? `${fmtRange(plan.start_date, plan.end_date)}` : "No dates set"} ·{" "}
-          {money(Number(plan.budget_usd) || 0, plan.currency)}
-        </span>
+        <Meta items={[plan.start_date && plan.end_date ? fmtRange(plan.start_date, plan.end_date) : "No dates set", `${money(Number(plan.budget_usd) || 0, plan.currency)} budget`]} />
         {canEdit && (
           <button className="btn small" onClick={() => setOpen(true)}>
             Edit trip
@@ -1378,9 +1392,9 @@ function Account({
           <span>{email}</span>
         </div>
       </div>
-      {onSavePhoto && <PhotoButtons has={!!profile?.photo} onSave={onSavePhoto} toast={toast} />}
-      {social && <ProfileForm profile={profile} me={me} onSave={onSaveProfile} />}
-      <div className="row-actions">
+      <div className="account-acts">
+        {social && <ProfileForm profile={profile} me={me} onSave={onSaveProfile} />}
+        {onSavePhoto && <PhotoButtons has={!!profile?.photo} onSave={onSavePhoto} toast={toast} />}
         <button className="btn small" onClick={() => sb.auth.signOut()}>
           Sign out
         </button>
@@ -1429,11 +1443,7 @@ function People({
 
   return (
     <>
-      <p className="empty" style={{ padding: 0 }}>
-        Editors can change trips, bookings and the budget. Viewers see everything but can&apos;t change anything. They get in by
-        signing in with Google, so add the email of their Google account.
-      </p>
-      {role === "viewer" && <p className="empty" style={{ padding: 0 }}>You have view-only access to this plan.</p>}
+      <div className="section-t">People</div>
       {members === null && <Skeleton rows={2} />}
       <ul className="people">
         {members?.map((m) => {
@@ -1482,7 +1492,7 @@ function People({
           }}
         >
           <label>
-            Add someone by email
+            Email of their Google account
             <input id="invite-email" type="email" required value={invite} onChange={(e) => setInvite(e.target.value)} />
           </label>
           <label>
@@ -1493,7 +1503,7 @@ function People({
             </select>
           </label>
           <button className="btn primary" disabled={busy}>
-            {busy ? "Adding…" : "Add to plan"}
+            {busy ? "Adding…" : "Add person"}
           </button>
         </form>
       )}
