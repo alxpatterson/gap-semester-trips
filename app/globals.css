@@ -598,6 +598,14 @@ a { color: var(--link); }
 .card .f .two > *, .card .f .two input { min-width: 0; }
 .f .check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); }
 .f .check input { width: auto; }
+/* A ticket: its pages down the sheet, at its width; tapped, bigger than it, to scroll around in. */
+.tile.c-file { --kc: var(--k-other); }
+.ticket-pages { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; overflow-x: auto; border-radius: var(--r-md); cursor: zoom-in; flex: none; }
+.ticket-pages img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-md); }
+.ticket-pages img + img { margin-top: 10px; }
+.sheet.centered .ticket-pages:not(.zoomed) img { max-width: 720px; margin-inline: auto; }
+.ticket-pages.zoomed { cursor: zoom-out; }
+.ticket-pages.zoomed img { width: 230%; }
 /* A trip's bookings: icon, what and when, status. */
 .trip-groups { display: flex; flex-direction: column; gap: 12px; }
 .trip-group { display: flex; flex-direction: column; gap: 6px; }

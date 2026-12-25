@@ -28,6 +28,9 @@ import PickUsername from "./PickUsername";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
 import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
+import { addTicket } from "./ticketFiles";
+import { dropTickets, forgetTickets, keepTicket } from "./ticketStore";
+import { loadTickets, NO_TICKETS, TicketList, TicketView, useTicketCopies, type Tickets } from "./Tickets";
 import { Face, Sheet, Skeleton, useToast } from "./ui";
 
 /** Several bookings opened together, from one cell of the Home plan table. */
@@ -39,6 +42,8 @@ type View =
   // `back` is the trip a booking was opened from, so its sheet can offer a way back to it.
   // `list` is the same for a booking opened from the plan table's list of several.
   | { kind: "booking"; id: string; back?: string; list?: BookingList; mid?: boolean }
+  // `from` is the booking's own view, to go back to as it was.
+  | { kind: "ticket"; id: string; from: Extract<View, { kind: "booking" }> }
   | ({ kind: "bookings" } & BookingList)
   | { kind: "trip-form"; trip?: Partial<Trip> }
   | { kind: "booking-form"; booking?: Partial<Booking>; back?: string }
@@ -86,6 +91,7 @@ type Cache = {
   social?: Social;
   marks?: Marks;
   everywhere?: Everywhere;
+  tickets?: Tickets; // the list; the files are in ticketStore.ts
   savedAt: string;
 };
 type Membership = { plan_id: string; role: MemberRole; name: string; kind: PlanKind };
@@ -232,6 +238,7 @@ function PlanView({
   const [social, setSocial] = useState<Social>(cached?.social ?? NO_SOCIAL);
   const [marks, setMarks] = useState<Marks>(cached?.marks ?? NO_MARKS);
   const [everywhere, setEverywhere] = useState<Everywhere>(cached?.everywhere ?? NOWHERE);
+  const [tickets, setTickets] = useState<Tickets>(cached?.tickets ?? NO_TICKETS);
   const [loaded, setLoaded] = useState(!!cached);
   const [stale, setStale] = useState<string | null>(null); // savedAt of the offline copy being shown
   const [online, setOnline] = useState(true);
@@ -248,6 +255,7 @@ function PlanView({
     setSync(cached?.sync ?? null);
     setSocial(cached?.social ?? NO_SOCIAL);
     setMarks(cached?.marks ?? NO_MARKS);
+    setTickets(cached?.tickets ?? NO_TICKETS);
     setLoaded(!!cached);
     setStale(null);
   }
@@ -277,8 +285,11 @@ function PlanView({
   // Every trip this person is on, their own and other people's — the map can count across them all.
   const everyKey = useMemo(() => memberships.map((m) => m.plan_id).sort().join(","), [memberships]);
 
+  const memberOf = useMemo(() => (everyKey ? everyKey.split(",") : []), [everyKey]);
+  const copies = useTicketCopies(sb, tickets, memberOf, online);
+
   const load = useCallback(async () => {
-    const [p, t, b, k, s, social, cm, every] = await Promise.all([
+    const [p, t, b, k, s, social, cm, every, tk] = await Promise.all([
       // Every column, rather than a list: the calendar token arrived in 0008, and naming a column
       // the database doesn't have yet would fail the whole load on a deploy that got there first.
       sb.from("plans").select("*").eq("id", planId).single(),
@@ -290,6 +301,7 @@ function PlanView({
       // Tolerated missing, like the social tables: no table, no marking buttons, same map as before.
       sb.from("country_marks").select("*").eq("plan_id", planId),
       loadEverywhere(sb, everyKey ? everyKey.split(",") : [planId]),
+      loadTickets(sb, [planId, ...(groupKey ? groupKey.split(",") : [])], readCache(planId)?.tickets),
     ]);
     // A slow answer for the trip that was open before mustn't land on this one.
     if (openPlan.current !== planId) return;
@@ -307,6 +319,7 @@ function PlanView({
       social,
       marks: { on: !cm.error, rows: (cm.data ?? []) as CountryMark[] },
       everywhere: every,
+      tickets: { ...tk, read: [] },
       savedAt: new Date().toISOString(),
     };
     setPlan(next.plan);
@@ -317,6 +330,7 @@ function PlanView({
     setSocial(social);
     setMarks(next.marks!);
     setEverywhere(every);
+    setTickets(tk);
     setStale(null);
     setLoaded(true);
     writeCache(next);
@@ -375,6 +389,18 @@ function PlanView({
       sb.removeChannel(channel);
     };
   }, [sb, planId, load, marks.on]);
+
+  // The same for tickets (0023).
+  useEffect(() => {
+    if (!tickets.on) return;
+    const channel = sb
+      .channel(`plan-${planId}-tickets`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "tickets", filter: `plan_id=eq.${planId}` }, () => load())
+      .subscribe();
+    return () => {
+      sb.removeChannel(channel);
+    };
+  }, [sb, planId, load, tickets.on]);
 
   const range = useMemo(() => planRange(plan, today), [plan, today]);
   // The window isn't known until the plan loads, so settle the opening day once it is.
@@ -623,6 +649,25 @@ function PlanView({
     setView(null);
   };
 
+  // ---------- Tickets (0023) ----------
+  const addTickets = async (bookingId: string, files: File[]) => {
+    const failed: string[] = [];
+    for (const file of files) {
+      const done = await addTicket(sb, planId, bookingId, file);
+      if ("error" in done) failed.push(done.error);
+      // Kept straight away, so it isn't downloaded again. If that fails, the usual download tries.
+      else await keepTicket(done.copy, !!done.copy.pages).catch(() => {});
+    }
+    if (failed.length < files.length) await load();
+    toast(failed[0] ?? (files.length > 1 ? "Tickets added" : "Ticket added"));
+  };
+
+  const removeTicket = async (id: string, back: View) => {
+    if (!(await run(() => sb.from("tickets").delete().eq("plan_id", planId).eq("id", id), "Ticket removed"))) return;
+    dropTickets([id]).catch(() => {});
+    setView(back);
+  };
+
   // ---------- Doing it with friends (0010) ----------
   const saveExpense = async (data: ExpenseInput, id?: string) => {
     const done = await run(
@@ -834,6 +879,14 @@ function PlanView({
             onEdit={() => setView({ kind: "booking-form", booking, back: view.back })}
             onDelete={() => remove("bookings", booking.id)}
           />
+          {tickets.on && (
+            <TicketList
+              tickets={tickets.rows.filter((t) => t.plan_id === booking.plan_id && t.booking_id === booking.id)}
+              copies={copies}
+              onOpen={(id) => setView({ kind: "ticket", id, from: view })}
+              onAdd={canEdit ? (files) => addTickets(booking.id, files) : undefined}
+            />
+          )}
           {social.on && (
             <BookingPeople
               booking={booking}
@@ -860,6 +913,23 @@ function PlanView({
               </button>
             </div>
           )}
+        </Sheet>
+      );
+  } else if (view?.kind === "ticket") {
+    const { from } = view;
+    const ticket = tickets.rows.find((t) => t.id === view.id);
+    const booking = bookings.find((b) => b.id === from.id);
+    if (ticket && booking)
+      sheet = (
+        <Sheet title={ticket.name} onClose={() => setView(null)} centered={from.mid} back={{ label: booking.title, go: () => setView(from) }}>
+          <TicketView
+            key={ticket.id}
+            sb={sb}
+            ticket={ticket}
+            state={copies[ticket.id]}
+            onRemove={canEdit ? () => removeTicket(ticket.id, from) : undefined}
+            toast={toast}
+          />
         </Sheet>
       );
   } else if (view?.kind === "day-pick") {
@@ -1381,7 +1451,7 @@ function Account({
       {onSavePhoto && <PhotoButtons has={!!profile?.photo} onSave={onSavePhoto} toast={toast} />}
       {social && <ProfileForm profile={profile} me={me} onSave={onSaveProfile} />}
       <div className="row-actions">
-        <button className="btn small" onClick={() => sb.auth.signOut()}>
+        <button className="btn small" onClick={() => forgetTickets().then(() => sb.auth.signOut())}>
           Sign out
         </button>
       </div>

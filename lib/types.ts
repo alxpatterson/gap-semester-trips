@@ -111,6 +111,19 @@ export interface TripNote {
   created_at: string;
 }
 
+/** A file on a booking: a boarding pass, a QR code, a hotel PDF (0023). The file itself is in ticket_files. */
+export type TicketType = "application/pdf" | "image/jpeg"; // every picture is redrawn as a JPEG
+
+export interface Ticket {
+  plan_id: string;
+  id: string;
+  booking_id: string;
+  name: string;
+  type: TicketType;
+  size: number; // bytes
+  created_at: string;
+}
+
 /** A country marked by hand rather than earned by a trip (0012). */
 export type MarkKind = "been" | "planned" | "wish";
 
