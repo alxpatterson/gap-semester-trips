@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { planCurrencies } from "@/lib/fx";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { forgetTickets } from "./ticketStore";
 
 /** What went wrong at Google, which comes back in the address: someone cancelling, or a setup mistake. */
 function returnedError() {
@@ -148,7 +149,7 @@ export function Onboarding({ sb, email, onCreated }: { sb: SupabaseClient; email
             {busy ? "Setting up…" : "Create my trip"}
           </button>
         </form>
-        <button className="btn ghost small" onClick={() => sb.auth.signOut()}>
+        <button className="btn ghost small" onClick={() => forgetTickets().then(() => sb.auth.signOut())}>
           Sign out
         </button>
       </div>

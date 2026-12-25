@@ -29,12 +29,12 @@ export default function Privacy() {
         </p>
         <h2>What you add</h2>
         <p>
-          The app keeps what you and the people on your trips enter: trips, bookings, costs, notes, to-dos, countries, and the name, payment
+          The app keeps what you and the people on your trips enter: trips, bookings, the tickets you attach to them, costs, notes, to-dos, countries, and the name, payment
           details, username and photo you choose to put on your profile, and who you are friends with.
         </p>
         <h2>Who can see it</h2>
         <p>
-          People on the same trip can see that trip and each other&apos;s names, emails, payment details and profile photos. Anyone given a trip&apos;s calendar link can
+          People on the same trip can see that trip, its tickets included, and each other&apos;s names, emails, payment details and profile photos. Anyone given a trip&apos;s calendar link can
           read that trip. Anyone on a trip can have it copied to their own Google Calendar. The person who runs the app can
           reach the stored data to keep it working.
         </p>
@@ -45,7 +45,7 @@ export default function Privacy() {
         </p>
         <h2>Where it is kept</h2>
         <p>
-          The data is stored with Supabase and the site runs on Vercel. Your device keeps a copy so the app works offline. Fonts load from
+          The data is stored with Supabase and the site runs on Vercel. Your device keeps a copy, tickets included, so the app works offline; signing out removes the tickets from it. Fonts load from
           Google. There are no ads or tracking, and your data is never sold.
         </p>
         <h2>Deleting it</h2>
