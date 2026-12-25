@@ -90,6 +90,9 @@ type Cache = {
 };
 type Membership = { plan_id: string; role: MemberRole; name: string; kind: PlanKind };
 
+/** Postgres refusing a second row with the same id. */
+const ALREADY_THERE = "23505";
+
 const cacheKey = (planId: string) => `gst:cache:${planId}`;
 const readCache = (planId: string): Cache | null => {
   try {
@@ -456,12 +459,14 @@ function PlanView({
   // never counts the wrong way toward the 90 days; with none, the flag is left as it was. A new
   // trip whose place can't be read counts as Schengen: overcounting warns early, undercounting
   // doesn't warn at all. A booking typed into a row is to book, dated with the trip as it will be.
+  // Additions keep the id the sheet gave them, so confirming again after a failed save adds nothing
+  // twice, even when a write got through and only its answer was lost.
   const applySheet = async ({ patches, bookings: newBookings, trips: newTrips }: SheetChanges) => {
     setSaving(true);
     const failed: string[] = [];
-    const write = async (what: string, fn: () => PromiseLike<{ error: { message: string } | null }>) => {
+    const write = async (what: string, fn: () => PromiseLike<{ error: { message: string; code?: string } | null }>) => {
       const { error } = await fn();
-      if (error) failed.push(`${what}: ${error.message}`);
+      if (error && error.code !== ALREADY_THERE) failed.push(`${what}: ${error.message}`);
     };
     const after = new Map(trips.map((t) => [t.id, t]));
     for (const { id, patch } of patches) {
@@ -492,13 +497,14 @@ function PlanView({
         notes: "",
         counts_in_budget: true,
       };
-      await write(b.text, () => sb.from("bookings").insert({ ...data, plan_id: planId, id: crypto.randomUUID() }));
+      await write(b.text, () => sb.from("bookings").insert({ ...data, plan_id: planId, id: b.id }));
     }
     for (const t of newTrips) {
       await write(t.title, () =>
-        sb.from("trips").insert({
+        // Upsert, because its row can still be retyped before confirming again.
+        sb.from("trips").upsert({
           plan_id: planId,
-          id: crypto.randomUUID(),
+          id: t.id,
           title: t.title,
           kind: "weekend",
           status: "idea",

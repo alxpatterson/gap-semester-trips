@@ -23,6 +23,7 @@ import {
   parseMonthDay,
   scheduleDays,
   SHEET_COLUMNS,
+  stillToAdd,
   titleWithStatus,
   tripEnd,
   weekday,
@@ -32,8 +33,9 @@ import {
 import type { Booking, Trip } from "@/lib/types";
 
 export type TripPatch = Partial<Pick<Trip, "title" | "start_date" | "end_date" | "place" | "status">>;
-export type NewTrip = TripPatch & { title: string };
-export type NewBooking = { tripId: string; column: SheetColumn; text: string };
+/** An addition's id is made here, not when it's written, so confirming again after a failed save can't add it twice. */
+export type NewTrip = TripPatch & { id: string; title: string };
+export type NewBooking = { id: string; tripId: string; column: SheetColumn; text: string };
 export type SheetChanges = { patches: { id: string; patch: TripPatch }[]; bookings: NewBooking[]; trips: NewTrip[] };
 
 /** Opens several bookings as one list, under a heading. */
@@ -69,6 +71,8 @@ function patchOf(t: Trip, d: Draft, range: PlanRange): { patch: TripPatch; error
 }
 
 const dateText = (s: string | null, e: string | null) => (s ? `${fmtMonthDay(s)}${e && e !== s ? ` – ${fmtMonthDay(e)}` : ""}` : "no dates");
+
+const blankTrip = () => ({ id: crypto.randomUUID() as string, title: "", start: "", end: "", place: "" });
 
 /** One line per change, in words. */
 function describe(t: Trip, p: TripPatch): string[] {
@@ -128,8 +132,13 @@ export function PlanSheet({
   };
   const [editing, setEditing] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const [added, setAdded] = useState<(NewBooking & { key: number })[]>([]);
-  const [newTrip, setNewTrip] = useState({ title: "", start: "", end: "", place: "" });
+  const [added, setAdded] = useState<NewBooking[]>([]);
+  const [newTrip, setNewTrip] = useState(blankTrip);
+  // When only part of a save got through, what's now in the plan is no longer pending.
+  useEffect(() => {
+    setAdded((a) => stillToAdd(a, bookings));
+    setNewTrip((n) => (stillToAdd([n], trips).length ? n : blankTrip()));
+  }, [bookings, trips]);
 
   const rows = [...trips].sort((a, b) => (a.start_date || "9").localeCompare(b.start_date || "9") || a.title.localeCompare(b.title));
   const byId = new Map(trips.map((t) => [t.id, t]));
@@ -150,7 +159,7 @@ export function PlanSheet({
   const ntError =
     nt && (ntStart === "invalid" || ntEnd === "invalid") ? "Use month/day, like 1/14" : nt && ntStart && ntEnd && ntEnd < ntStart ? "Ends before it starts" : "";
   const newTrips: NewTrip[] =
-    nt && !ntError ? [{ title: nt, start_date: ntStart as string | null, end_date: ntEnd as string | null, place: newTrip.place.trim() }] : [];
+    nt && !ntError ? [{ id: newTrip.id, title: nt, start_date: ntStart as string | null, end_date: ntEnd as string | null, place: newTrip.place.trim() }] : [];
 
   const lines = [
     ...patches.flatMap(({ id, patch }) => describe(byId.get(id)!, patch)),
@@ -163,13 +172,13 @@ export function PlanSheet({
     setEditing(false);
     setDrafts({});
     setAdded([]);
-    setNewTrip({ title: "", start: "", end: "", place: "" });
+    setNewTrip(blankTrip());
   };
   const edit = (t: Trip, k: keyof Draft, v: string) => {
     setDrafts((ds) => ({ ...ds, [t.id]: { ...(ds[t.id] ?? draftOf(t)), [k]: v } }));
   };
   const confirm = async () => {
-    if (await onApply({ patches, bookings: added.map(({ tripId, column, text }) => ({ tripId, column, text })), trips: newTrips })) reset();
+    if (await onApply({ patches, bookings: added, trips: newTrips })) reset();
   };
 
   const editable = (id: string) => editing && !readOnly(id);
@@ -289,9 +298,9 @@ export function PlanSheet({
                       pending={added.filter((b) => b.tripId === t.id && b.column === c)}
                       editable={on}
                       onAdd={(text) => {
-                        setAdded((a) => [...a, { tripId: t.id, column: c, text, key: Date.now() + Math.random() }]);
+                        setAdded((a) => [...a, { tripId: t.id, column: c, text, id: crypto.randomUUID() }]);
                       }}
-                      onUnadd={(key) => setAdded((a) => a.filter((b) => b.key !== key))}
+                      onUnadd={(id) => setAdded((a) => a.filter((b) => b.id !== id))}
                       onBooking={onBooking}
                       onBookings={(ids) => onBookings(`${t.title}: ${SHEET_COLUMNS[c].label.toLowerCase()}`, ids)}
                     />
@@ -375,10 +384,10 @@ function BookingCell({
 }: {
   column: SheetColumn;
   bookings: Booking[];
-  pending: (NewBooking & { key: number })[];
+  pending: NewBooking[];
   editable: boolean;
   onAdd: (text: string) => void;
-  onUnadd: (key: number) => void;
+  onUnadd: (id: string) => void;
   onBooking: (id: string) => void;
   onBookings: (ids: string[]) => void;
 }) {
@@ -404,9 +413,9 @@ function BookingCell({
           ))
         )}
         {pending.map((b) => (
-          <span key={b.key} className="bk new" title={`${b.text} (not saved yet)`}>
+          <span key={b.id} className="bk new" title={`${b.text} (not saved yet)`}>
             <span className="t">{b.text}</span>
-            <button aria-label={`Remove ${b.text}`} onClick={() => onUnadd(b.key)}>
+            <button aria-label={`Remove ${b.text}`} onClick={() => onUnadd(b.id)}>
               ×
             </button>
           </span>

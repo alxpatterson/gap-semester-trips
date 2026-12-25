@@ -33,6 +33,7 @@ import {
   shiftAnchor,
   sortTasks,
   timeSpan,
+  stillToAdd,
   startOfWeek,
   taskGroup,
   tripsOn,
@@ -693,4 +694,14 @@ describe("returnTitle", () => {
     ["Florence → Rome → Naples", "Florence → Rome → Naples (return)"],
     ["  ", ""],
   ])("%s", (out, back) => expect(returnTitle(out)).toBe(back));
+});
+
+describe("stillToAdd", () => {
+  const pending = [
+    { id: "a", text: "Trattoria" },
+    { id: "b", text: "Museum" },
+  ];
+  it("keeps only what a half-finished save missed", () => expect(stillToAdd(pending, [{ id: "a" }, { id: "older" }])).toEqual([pending[1]]));
+  it("hands back the same list when nothing was saved", () => expect(stillToAdd(pending, [{ id: "older" }])).toBe(pending));
+  it("goes by id, so two alike can both be added", () => expect(stillToAdd([{ id: "c", text: "Museum" }], pending)).toHaveLength(1));
 });

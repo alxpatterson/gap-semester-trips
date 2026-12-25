@@ -1,7 +1,7 @@
 // Service worker: makes the app open offline (on a plane, or abroad without data).
 // Pages: network first, fall back to the cached copy. Static files: cache first, refresh in the background.
 // Trip and booking data is cached by the app itself (localStorage), not here.
-const VERSION = "v7";
+const VERSION = "v8";
 const SHELL = `shell-${VERSION}`;
 const STATIC = `static-${VERSION}`;
 
@@ -30,8 +30,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          // Only the app itself is the offline copy; another page (/privacy) must not take its place.
-          if (url.pathname === "/") {
+          // Only the app itself is the offline copy; another page (/privacy) must not take its place,
+          // nor a server's error page.
+          if (url.pathname === "/" && res.ok) {
             const copy = res.clone();
             caches.open(SHELL).then((c) => c.put("/", copy));
           }
