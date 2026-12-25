@@ -318,17 +318,17 @@ a { color: var(--link); }
 .rail h3 { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: -.02em; margin: 0 0 10px; }
 .rail h3 .n { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .trip-list { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.trip-item { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; align-items: center; padding: 8px 6px; border-radius: var(--r-md); border: 0; background: transparent; text-align: left; width: 100%; }
+.trip-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; align-items: center; padding: 8px 6px; border-radius: var(--r-md); border: 0; background: transparent; text-align: left; width: 100%; }
 .trip-item:hover { background: var(--soft); }
-.trip-item .sw { width: 6px; grid-row: 1 / -1; align-self: stretch; border-radius: 1px; background: var(--kc); }
 .trip-item .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trip-item .d { grid-column: 2 / -1; font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.trip-item .d { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink); font-variant-numeric: tabular-nums; }
 .trip-item.past { opacity: .55; }
 .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: var(--r-sm); white-space: nowrap; }
 .pill::first-letter { text-transform: uppercase; }
-.pill.idea { background: var(--soft); color: var(--ink); }
-.pill.planned { background: var(--warn); color: var(--tint-ink); }
-.pill.booked { background: var(--good); color: var(--tint-ink); }
+/* An ordinary status or role: words, no box. A box is kept for what needs doing. */
+.state { display: inline-block; font-size: 12.5px; white-space: nowrap; color: var(--ink); }
+.state::first-letter { text-transform: uppercase; }
+.state.idea { color: var(--muted); }
 /* "To book", the one tag a booking can have: ink, not a hue, since hues are the categories. */
 .pill.tag { flex: none; background: var(--ink); color: var(--surface); }
 .done { width: 18px; height: 18px; flex: none; color: var(--ink); }
@@ -337,6 +337,14 @@ a { color: var(--link); }
 .pill.tag.small { font-size: 10px; line-height: 14px; height: 14px; padding: 0 4px; font-weight: 600; border-radius: 3px; }
 .empty { color: var(--ink); padding: 18px 6px; font-size: 13.5px; }
 .empty strong { color: var(--ink); }
+.skel { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; }
+.skel-row { display: flex; align-items: center; gap: 14px; height: 36px; }
+.skel.tiled .skel-row { height: 90px; padding: 14px; background: var(--surface); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
+.skel-row i, .skel-row span { background: var(--line); border-radius: var(--r-sm); }
+.skel-row i { flex: none; width: 46px; height: 46px; border-radius: var(--r-md); }
+.skel-row span { width: 58%; height: 12px; }
+.skel-row:nth-child(even) span { width: 42%; }
+@media (prefers-reduced-motion: no-preference) { .skel-row { animation: skel 1.4s ease-in-out infinite; } @keyframes skel { 50% { opacity: .5; } } }
 
 /* Bookings */
 .bk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
@@ -347,9 +355,9 @@ a { color: var(--link); }
 .filters .n { font-size: 12px; font-weight: 700; }
 .month-label { font-size: 12px; color: var(--ink); margin: 22px 0 8px; }
 .tickets { display: flex; flex-direction: column; gap: 10px; }
-/* A boarding pass: the colour of its category down the spine, and a stub torn off along a dashed line. */
-.ticket { position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; background: var(--surface); border: 0; box-shadow: var(--shadow-sm), inset 5px 0 0 var(--kc); border-radius: var(--r-lg); cursor: pointer; text-align: left; padding: 14px 14px 14px 20px; width: 100%; }
-.ticket:hover { box-shadow: var(--shadow), inset 5px 0 0 var(--kc); }
+/* A boarding pass: the icon carries the colour of its category, and a stub tears off along a dashed line. */
+.ticket { position: relative; overflow: hidden; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; background: var(--surface); border: 0; box-shadow: var(--shadow-sm); border-radius: var(--r-lg); cursor: pointer; text-align: left; padding: 14px; width: 100%; }
+.ticket:hover { box-shadow: var(--shadow); }
 .ticket .main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .ticket .ttl { font-family: var(--display); font-weight: 700; font-size: 16.5px; line-height: 1.2; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .ticket .meta { color: var(--ink); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -364,7 +372,7 @@ a { color: var(--link); }
 @media (max-width: 560px) {
   .ticket { grid-template-columns: auto minmax(0, 1fr); row-gap: 12px; }
   /* On a phone the stub runs along the bottom, torn off left to right. */
-  .ticket .side { grid-column: 1 / -1; margin: 0 -14px -14px -20px; padding: 10px 14px 10px 20px; border-left: 0; border-top: 1.5px dashed var(--line); flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  .ticket .side { grid-column: 1 / -1; margin: 0 -14px -14px; padding: 10px 14px; border-left: 0; border-top: 1.5px dashed var(--line); flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; }
   .ticket .side::before, .ticket .side::after { top: -8.5px; bottom: auto; }
   .ticket .side::before { left: -8px; }
   .ticket .side::after { left: auto; right: -8px; }
@@ -386,11 +394,11 @@ a { color: var(--link); }
 .map-search-list .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .map-search-list .via { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .map-search-list .via::before { content: "via "; }
-.map-search-list .pill { margin-left: auto; flex: none; }
-.map-search-list .sw { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--map-land); }
-.map-search-list .sw.v-been, .map-search-list .sw.v-now { background: var(--k-base); }
-.map-search-list .sw.v-booked { background: var(--k-travel); }
-.map-search-list .sw.v-idea { background: var(--map-idea); }
+.map-search-list .state { margin-left: auto; flex: none; }
+.map-search-list .sw, .country-item .sw { flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--map-land); }
+.sw.v-been, .sw.v-now { background: var(--k-base); }
+.sw.v-booked { background: var(--k-travel); }
+.sw.v-idea { background: var(--map-idea); }
 .map-search-list li.map-search-none { cursor: default; color: var(--muted); }
 /* Lead with the numbers, the way a travel map app does — how much of the world, not a legend. */
 .map-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; padding: 4px 6px 10px; }
@@ -504,13 +512,10 @@ a { color: var(--link); }
 .map-note { margin-top: 12px; }
 
 /* The same countries as a list: easier to read on a phone, and the only way in from a keyboard. */
-.country-item { --kc: var(--k-base); }
-.country-item.v-booked { --kc: var(--k-travel); }
-.country-item.v-idea { --kc: var(--k-weekend); }
+.country-item { grid-template-columns: 12px minmax(0, 1fr) auto; }
+.country-item .d { grid-column: 2 / -1; }
+.country-item .sw.v-now { box-shadow: 0 0 0 1.5px var(--ink) inset; }
 .country-item.on { background: var(--soft); }
-.country-item .pill, .pill.country-pill { background: color-mix(in srgb, var(--k-base) var(--tint), transparent); color: var(--ink); }
-.country-item.v-booked .pill, .pill.country-pill.v-booked { background: color-mix(in srgb, var(--k-travel) var(--tint), transparent); }
-.country-item.v-idea .pill, .pill.country-pill.v-idea { background: color-mix(in srgb, var(--k-weekend) var(--tint), transparent); }
 .country-bk { display: flex; flex-direction: column; gap: 6px; }
 
 /* To-do list */
@@ -555,6 +560,7 @@ a { color: var(--link); }
 .sheet.centered .facts .mono { font-family: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
 .sheet.centered .section-t { font-size: 15px; font-weight: 700; margin: 8px 0 -4px; }
 .sheet.centered .fine, .sheet.centered .sub, .sheet.centered .empty { font-size: 14.5px; }
+.sheet.centered .state { font-size: inherit; }
 .sheet.centered .pill { font-size: 13.5px; padding: 4px 9px; }
 .sheet.centered .btn { font-size: 15px; }
 @media (min-width: 820px) {
@@ -580,6 +586,9 @@ a { color: var(--link); }
 .section-t { font-size: 12px; color: var(--ink); margin: 4px 0 -6px; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .f { display: flex; flex-direction: column; gap: 12px; }
+/* Save stays in reach at the bottom of a long form, and stays put while the fields above it change. */
+.sheet .row-actions.save { position: sticky; bottom: -18px; z-index: 1; margin: 0 -18px -18px; padding: 12px 18px; background: var(--surface); border-top: 1px solid var(--line); }
+.err { flex: 1 0 100%; margin: 0; font-size: 13.5px; color: var(--alert); }
 .f label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--ink); }
 .f input, .f select, .f textarea { border: 1px solid var(--line); border-radius: var(--r-md); padding: 8px 10px; background: var(--bg); color: var(--ink); font-size: 16px; width: 100%; min-width: 0; }
 .f textarea { min-height: 70px; resize: vertical; }
@@ -840,7 +849,6 @@ span.avatar:hover { opacity: 1; }
 .psheet.days tr.past td:not(.band), .psheet.days td.band.gone { opacity: .7; }
 .psheet.days tr.month td { border-top: 1.5px solid var(--ink); }
 .psheet.days tr.today td { background: color-mix(in srgb, var(--k-base) 30%, var(--surface)); }
-.psheet.days tr.today .c-day { box-shadow: inset 4px 0 0 var(--link); }
 .psheet.days tr.today .c-day .wd { color: var(--ink); }
 /* Trip and Where: one merged cell per run of days on a trip, the Trip cell filled with that trip's colour (set inline),
    split side by side on a day you move. A strip of surface above and below keeps runs apart. */
@@ -867,8 +875,8 @@ span.avatar:hover { opacity: 1; }
 .psheet .dates { display: flex; align-items: center; gap: 2px; }
 .psheet .dates input { width: 50%; min-width: 0; text-align: center; padding: 5px 2px; }
 .psheet .bad { display: block; font-size: 12px; color: var(--alert); padding: 0 6px; }
-.psheet select.pill { font-size: 13px; font-weight: 700; border: 0; padding: 4px 6px; width: auto; cursor: pointer; }
-.psheet td .pill { font-size: 13px; }
+.psheet td .state { font-size: 14px; }
+.psheet select.state { width: auto; cursor: pointer; }
 .psheet td.c-book { font-size: 14px; }
 .psheet td.c-book .cellrow { display: flex; align-items: center; min-width: 0; }
 .psheet .bk { display: block; flex: 0 1 auto; padding-right: 2px !important; min-width: 0; max-width: 100%; text-align: left; border: 0; background: transparent; color: var(--ink); padding: 3px 6px; border-radius: var(--r-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

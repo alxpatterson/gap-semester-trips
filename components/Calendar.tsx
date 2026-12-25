@@ -42,7 +42,7 @@ import {
   type PlanRange,
 } from "@/lib/logic";
 import type { Booking, Trip } from "@/lib/types";
-import { SmallIcon, StatusMark, TypeTile } from "./ui";
+import { Skeleton, SmallIcon, StatusMark, TypeTile } from "./ui";
 
 
 /**
@@ -1006,8 +1006,8 @@ export function TripRail({
   return (
     <aside className="panel rail">
       <h3>All trips</h3>
+      {!loaded && <Skeleton rows={4} />}
       <ul className="trip-list">
-        {!loaded && <li className="empty">Loading your trips…</li>}
         {loaded && list.length === 0 && (
           <li className="empty">
             <strong>No trips yet.</strong> Add your base and weekend trips with <strong>+ Trip</strong>.
@@ -1018,10 +1018,9 @@ export function TripRail({
           const past = !!tripEnd(t) && tripEnd(t)! < today;
           return (
             <li key={t.id}>
-              <button className={`trip-item k-trip ${past ? "past" : ""}`} onClick={() => onTrip(t.id)}>
-                <span className="sw" />
+              <button className={`trip-item ${past ? "past" : ""}`} onClick={() => onTrip(t.id)}>
                 <span className="t">{t.title}</span>
-                <span className={`pill ${t.status}`}>{t.status}</span>
+                <span className={`state ${t.status}`}>{t.status}</span>
                 <span className="d">
                   {sharedIn?.[t.id] && "Shared · "}
                   {t.start_date ? fmtRange(t.start_date, t.end_date) : "No dates yet"}

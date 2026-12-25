@@ -52,8 +52,8 @@ export default function CalendarFeed({
     <>
       <div className="section-t">Calendar feed</div>
       <p className="empty" style={{ padding: 0 }}>
-        Subscribe to this link in Google Calendar, Apple Calendar or Outlook and every trip and booking appears there. Anyone holding
-        it can read the trip, so treat it like a password. Google picks up changes on its own schedule &mdash; usually within a day.
+        Subscribe to it in Google Calendar, Apple Calendar or Outlook. Anyone with the link can read the trip, so treat it like a
+        password. Google can take a day to show changes.
       </p>
       <div className="feed">
         <input readOnly aria-label="Calendar feed link" value={url} onFocus={(e) => e.currentTarget.select()} />

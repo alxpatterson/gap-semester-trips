@@ -2,7 +2,7 @@
 
 import { BOOKING_TYPES, CATEGORIES, categoryOf, fmtRange, money, MONTHS_LONG, mustBook, nights, timeSpan } from "@/lib/logic";
 import type { Booking, BookingStatus, Category, Trip } from "@/lib/types";
-import { CopyCode, StatusMark, TypeTile } from "./ui";
+import { CopyCode, Skeleton, StatusMark, TypeTile } from "./ui";
 
 export type StatusFilter = "all" | Exclude<BookingStatus, "review">;
 export type CategoryFilter = "all" | Category;
@@ -75,7 +75,7 @@ export default function Bookings({
         )}
       </div>
 
-      {!loaded && <p className="empty">Loading bookings…</p>}
+      {!loaded && <Skeleton rows={4} tile />}
       {loaded && list.length === 0 && (
         <p className="empty">
           <strong>{bookings.length ? "Nothing matches these filters." : "No bookings yet."}</strong>{" "}
@@ -102,7 +102,12 @@ export default function Bookings({
                   role="button"
                   tabIndex={0}
                   onClick={() => onOpen(b.id)}
-                  onKeyDown={(e) => e.key === "Enter" && onOpen(b.id)}
+                  onKeyDown={(e) => {
+                    // The code inside is a button of its own: its keys are not the row's.
+                    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+                    e.preventDefault();
+                    onOpen(b.id);
+                  }}
                 >
                   <TypeTile type={b.type} />
                   <div className="main">

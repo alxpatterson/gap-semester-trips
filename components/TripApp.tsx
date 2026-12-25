@@ -28,7 +28,7 @@ import PickUsername from "./PickUsername";
 import { PlanSheet, type SheetChanges } from "./PlanSheet";
 import { Onboarding, SetupNeeded, SignIn } from "./SignIn";
 import { Balances, BookingPeople, ExpenseDetail, ExpenseForm, ProfileForm, TripSocial, type ExpenseInput } from "./Social";
-import { Face, Sheet, useToast } from "./ui";
+import { Face, Sheet, Skeleton, useToast } from "./ui";
 
 /** Several bookings opened together, from one cell of the Home plan table. */
 type BookingList = { title: string; ids: string[] };
@@ -707,10 +707,14 @@ function PlanView({
       <>
         <div className="section-t">Gmail sync</div>
         <div className="row-actions">
-          <span className={`chip ${cls}`}>
-            <span className="dot" />
-            Synced {MONTHS[t.getMonth()]} {t.getDate()}
-          </span>
+          {cls ? (
+            <span className={`chip ${cls}`}>
+              <span className="dot" />
+              Synced {MONTHS[t.getMonth()]} {t.getDate()}
+            </span>
+          ) : (
+            <span>Synced {MONTHS[t.getMonth()]} {t.getDate()}.</span>
+          )}
           <span className="empty" style={{ padding: 0 }}>{title}</span>
         </div>
         {syncSetup && <div className="row-actions">{syncSetup}</div>}
@@ -898,7 +902,6 @@ function PlanView({
         <Account sb={sb} email={email} profile={social.profiles.find((p) => p.email === me)} social={social.on} onSaveProfile={saveProfile} onSavePhoto={social.photos && online ? savePhoto : undefined} toast={toast} />
         {syncLine}
         <div className="section-t">Trip to show</div>
-        <p className="empty" style={{ padding: 0 }}>Pick the trip you want to see. The app opens to it next time too.</p>
         <ul className="my-trips">
           {memberships.map((m) => (
             <li key={m.plan_id}>
@@ -992,7 +995,8 @@ function PlanView({
           </button>
         </div>
         <div className="chips">
-          {showBudget && plan && <BudgetChip plan={plan} bookings={bookings} loaded={loaded} onOpen={() => setTab("book")} />}
+          {/* Not on Bookings, where the whole budget is right below. */}
+          {showBudget && plan && tab !== "book" && <BudgetChip plan={plan} bookings={bookings} loaded={loaded} onOpen={() => setTab("book")} />}
         </div>
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === "cal"} onClick={() => setTab("cal")}>
@@ -1121,6 +1125,7 @@ function PlanView({
         <PlanSheet
           trips={allTrips}
           bookings={bookings}
+          loaded={loaded}
           today={today}
           range={range}
           canEdit={canEdit}
@@ -1222,7 +1227,7 @@ function PlanSettings({
     return (
       <div className="row-actions">
         <span className="empty" style={{ padding: 0 }}>
-          {plan.name} · {plan.start_date && plan.end_date ? `${fmtRange(plan.start_date, plan.end_date)}` : "no dates set"} ·{" "}
+          {plan.start_date && plan.end_date ? `${fmtRange(plan.start_date, plan.end_date)}` : "No dates set"} ·{" "}
           {money(Number(plan.budget_usd) || 0, plan.currency)}
         </span>
         {canEdit && (
@@ -1429,8 +1434,8 @@ function People({
         signing in with Google, so add the email of their Google account.
       </p>
       {role === "viewer" && <p className="empty" style={{ padding: 0 }}>You have view-only access to this plan.</p>}
+      {members === null && <Skeleton rows={2} />}
       <ul className="people">
-        {members === null && <li>Loading…</li>}
         {members?.map((m) => {
           const self = m.email.toLowerCase() === email.toLowerCase();
           return (
@@ -1456,7 +1461,7 @@ function People({
                   <option value="editor">Can edit</option>
                 </select>
               ) : (
-                <span className="pill idea">{m.role === "viewer" ? "view only" : m.role}</span>
+                <span className="state">{m.role === "viewer" ? "view only" : m.role}</span>
               )}
             </li>
           );

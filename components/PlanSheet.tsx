@@ -14,6 +14,7 @@
  * A toggle in the header switches to Days: the same plan one day per row (`scheduleDays`), read-only,
  * remembered in `gst:sheet-view`. Editing is a Trips thing, so the pencil only shows there.
  */
+import { Skeleton } from "./ui";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   DOWS,
@@ -87,6 +88,7 @@ function describe(t: Trip, p: TripPatch): string[] {
 export function PlanSheet({
   trips,
   bookings,
+  loaded,
   today,
   range,
   canEdit,
@@ -100,6 +102,7 @@ export function PlanSheet({
   trips: Trip[];
   bookings: Booking[];
   today: string;
+  loaded: boolean;
   /** The plan's dates, which give a typed "1/14" its year. */
   range: PlanRange;
   canEdit: boolean;
@@ -269,13 +272,13 @@ export function PlanSheet({
                   </td>
                   <td className="c-status">
                     {on ? (
-                      <select aria-label="Status" className={`pill ${d.status} ${dirty(t, "status") ? "dirty" : ""}`} value={d.status} onChange={(e) => edit(t, "status", e.target.value)}>
+                      <select aria-label="Status" className={`state ${dirty(t, "status") ? "dirty" : ""}`} value={d.status} onChange={(e) => edit(t, "status", e.target.value)}>
                         <option value="idea">Idea</option>
                         <option value="planned">Planned</option>
                         <option value="booked">Booked</option>
                       </select>
                     ) : (
-                      <span className={`pill ${t.status}`}>{t.status}</span>
+                      <span className={`state ${t.status}`}>{t.status}</span>
                     )}
                   </td>
                   {COLS.map((c) => (
@@ -319,7 +322,7 @@ export function PlanSheet({
             )}
             {rows.length === 0 && !editing && (
               <tr>
-                <td colSpan={4 + COLS.length} className="empty">No trips yet.</td>
+                <td colSpan={4 + COLS.length} className="empty">{loaded ? "No trips yet." : <Skeleton rows={5} />}</td>
               </tr>
             )}
           </tbody>

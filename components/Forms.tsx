@@ -102,8 +102,8 @@ export function TripForm({
         Notes
         <textarea id="tf-notes" name="notes" maxLength={2000} defaultValue={trip?.notes ?? ""} />
       </label>
-      {error && <p className="empty" style={{ color: "var(--bad)", padding: 0 }}>{error}</p>}
-      <div className="row-actions">
+      <div className="row-actions save">
+        {error && <p className="err" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={saving}>
           {saving ? "Saving…" : "Save trip"}
         </button>
@@ -308,8 +308,8 @@ export function BookingForm({
         Notes
         <textarea id="bf-notes" name="notes" maxLength={2000} defaultValue={booking?.notes ?? ""} />
       </label>
-      {error && <p className="empty" style={{ color: "var(--bad)", padding: 0 }}>{error}</p>}
-      <div className="row-actions">
+      <div className="row-actions save">
+        {error && <p className="err" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={saving}>
           {saving ? "Saving…" : both ? "Save both" : "Save booking"}
         </button>
@@ -345,7 +345,7 @@ export function PlanForm({ saving, onSave, onCancel }: { saving: boolean; onSave
   return (
     <form className="f" onSubmit={submit}>
       <label>
-        What are you calling it?
+        Name
         <input id="pf-name" name="plan_name" required maxLength={60} placeholder="Summer in Japan" autoFocus />
       </label>
       <div className="two">
@@ -378,8 +378,7 @@ export function PlanForm({ saving, onSave, onCancel }: { saving: boolean; onSave
         <input id="pf-schengen" name="schengen" type="checkbox" defaultChecked />
         Somewhere in Europe — count Schengen days
       </label>
-      <p className="fine">You can change any of this later under Trip settings.</p>
-      <div className="row-actions">
+      <div className="row-actions save">
         <button className="btn primary" type="submit" disabled={saving}>
           {saving ? "Creating…" : "Create trip"}
         </button>

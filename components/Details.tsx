@@ -16,7 +16,7 @@ export function BookingRows({ items, onOpen, who }: { items: Booking[]; onOpen: 
             <span className="n">
               <span className="ttl">{b.title}</span>
               <span className="sub">{[b.date ? fmtDate(b.date) : "No date", timeSpan(b), BOOKING_TYPES[b.type]].filter(Boolean).join(" · ")}</span>
-              {people && <span className="sub">{people.length ? people.join(", ") : "Nobody marked on it yet"}</span>}
+              {!!people?.length && <span className="sub">{people.join(", ")}</span>}
             </span>
             <StatusMark b={b} />
           </button>
@@ -68,7 +68,7 @@ export function TripDetail({
         <dd>{trip.schengen ? "Yes, counts toward 90 days" : "No"}</dd>
         <dt>Status</dt>
         <dd>
-          <span className={`pill ${trip.status}`}>{trip.status}</span>
+          <span className={`state ${trip.status}`}>{trip.status}</span>
         </dd>
         {trip.notes && (
           <>

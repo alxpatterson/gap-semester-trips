@@ -92,12 +92,13 @@ export function CopyCode({ code, toast }: { code: string; toast: (m: string) => 
       title="Copy confirmation code"
       onClick={async (e) => {
         e.stopPropagation();
+        const button = e.currentTarget; // gone from the event by the time the copy fails
         try {
           await navigator.clipboard.writeText(code);
           toast(`Copied ${code}`);
         } catch {
           const range = document.createRange();
-          range.selectNodeContents(e.currentTarget);
+          range.selectNodeContents(button);
           const sel = window.getSelection();
           sel?.removeAllRanges();
           sel?.addRange(range);
@@ -137,6 +138,20 @@ export function AddToCalendar({ booking, trip, toast }: { booking: Booking; trip
     >
       Add to calendar
     </button>
+  );
+}
+
+/** The one loading state: grey rows the shape of the list on its way, so nothing jumps when it lands. */
+export function Skeleton({ rows = 3, tile = false }: { rows?: number; tile?: boolean }) {
+  return (
+    <div className={`skel ${tile ? "tiled" : ""}`} role="status" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skel-row" aria-hidden="true">
+          {tile && <i />}
+          <span />
+        </div>
+      ))}
+    </div>
   );
 }
 

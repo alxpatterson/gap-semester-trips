@@ -63,8 +63,7 @@ export function useRates() {
   return fx;
 }
 
-function RatesNote({ fx }: { fx: Rates | null }) {
-  if (!fx) return <p className="fine">Converted totals appear once exchange rates have loaded.</p>;
+function RatesNote({ fx }: { fx: Rates }) {
   return (
     <p className="fine">
       ≈ totals use rates from {fmtDate(fx.updated.slice(0, 10))} ({fx.source}). Amounts are owed in the currency they were paid in.
@@ -192,11 +191,11 @@ export function Balances({
                 <span className="d">{fmtDate(x.date)}</span>
                 <span className="n">
                   <span className="ttl">{x.kind === "settlement" ? `${name(x.paid_by)} paid ${name(x.shares[0]?.email ?? "")} back` : x.title || "Expense"}</span>
-                  <span className="sub">
-                    {x.kind === "settlement"
-                      ? "Settlement"
-                      : `${name(x.paid_by)} paid · split ${x.shares.length} way${x.shares.length > 1 ? "s" : ""}${myPart ? ` · your share ${amount(myPart, x.currency)}` : ""}`}
-                  </span>
+                  {x.kind !== "settlement" && (
+                    <span className="sub">
+                      {`${name(x.paid_by)} paid · split ${x.shares.length} way${x.shares.length > 1 ? "s" : ""}${myPart ? ` · your share ${amount(myPart, x.currency)}` : ""}`}
+                    </span>
+                  )}
                 </span>
                 <span className="num">{amount(Number(x.amount), x.currency)}</span>
               </button>
@@ -204,7 +203,8 @@ export function Balances({
           );
         })}
       </ul>
-      <RatesNote fx={fx} />
+      {/* Only when there is an ≈ above for it to explain. */}
+      {fx && ((net.converted && Object.keys(mine).length > 1) || (spentTotal.converted && !spentTotal.missing.length)) && <RatesNote fx={fx} />}
     </section>
   );
 }
@@ -378,7 +378,7 @@ export function ExpenseForm({
           </select>
         </label>
       </div>
-      {approx !== null && n > 0 && <p className="fine">≈ {amount(approx, currency)} at today&apos;s rate</p>}
+      {approx !== null && <p className="fine">{n > 0 ? `≈ ${amount(approx, currency)} at today's rate` : "\u00a0"}</p>}
       <div className="two">
         <label>
           {settlement ? "Who paid" : "Paid by"}
@@ -457,8 +457,11 @@ export function ExpenseForm({
               );
             })}
           </ul>
-          {mode === "custom" && n > 0 && left !== 0 && (
-            <p className="fine">{amount(Math.abs(left), cur)} {left > 0 ? "still to assign" : "too much assigned"}</p>
+          {/* Always a line here, so the fields and Save below don't move while the amounts are typed. */}
+          {mode === "custom" && (
+            <p className="fine">
+              {n > 0 ? (left === 0 ? "All assigned" : `${amount(Math.abs(left), cur)} ${left > 0 ? "still to assign" : "too much assigned"}`) : "\u00a0"}
+            </p>
           )}
           <label>
             Trip
@@ -479,8 +482,8 @@ export function ExpenseForm({
         Notes
         <textarea name="notes" maxLength={1000} defaultValue={expense?.notes ?? ""} />
       </label>
-      {error && <p className="empty" style={{ color: "var(--alert)", padding: 0 }}>{error}</p>}
-      <div className="row-actions">
+      <div className="row-actions save">
+        {error && <p className="err" role="alert">{error}</p>}
         <button className="btn primary" type="submit" disabled={saving}>
           {saving ? "Saving…" : settlement ? "Record payment" : "Save expense"}
         </button>
@@ -647,7 +650,7 @@ export function TripSocial({
           <div className="section-t">Friends</div>
           {!sharing ? (
             <div className="row-actions">
-              <span className="fine">Doing this one with friends? Share it so they can add bookings and split costs.</span>
+              <span className="fine">Friends can add bookings and split costs.</span>
               <button className="btn small" onClick={() => setSharing(true)}>
                 Share this trip
               </button>
@@ -708,10 +711,7 @@ export function ProfileForm({
   if (!open)
     return (
       <div className="row-actions">
-        <span>
-          {profile?.display_name || me.split("@")[0]}
-          {profile?.pay_handle && <span className="fine"> · paid via {profile.pay_handle}</span>}
-        </span>
+        {profile?.pay_handle && <span>Paid via {profile.pay_handle}</span>}
         <button className="btn small" onClick={() => setOpen(true)}>
           Edit name
         </button>

@@ -126,13 +126,12 @@ export default function Friends({
           </button>
         </form>
         <p className="fine">
-          Once you&apos;re friends, you each see where the other is today and how many countries they&apos;ve been to, as far as they choose to
-          share it, along with name, username and photo. Trips and bookings stay private.
+          Friends see your name, username, photo and whatever you share in settings. Trips and bookings stay private.
         </p>
 
         {data.incoming.length > 0 && (
           <>
-            <h3>Wants to be friends</h3>
+            <h3>Friend requests</h3>
             <ul className="friend-list">
               {data.incoming.map((p) => (
                 <li key={p.id} className="friend">
@@ -179,7 +178,7 @@ export default function Friends({
 
         {data.outgoing.length > 0 && (
           <>
-            <h3>Waiting for an answer</h3>
+            <h3>Sent requests</h3>
             <ul className="friend-list">
               {data.outgoing.map((o) => (
                 <li key={o.id} className="friend">
@@ -192,7 +191,7 @@ export default function Friends({
                 </li>
               ))}
             </ul>
-            <p className="fine">They&apos;ll see your request on their own Friends tab. The app doesn&apos;t email them.</p>
+            <p className="fine">The app doesn&apos;t email them, so let them know.</p>
           </>
         )}
       </section>
@@ -202,7 +201,7 @@ export default function Friends({
         <MapCanvas visits={NONE} selected={null} onPick={nothing} people={people} />
         <p className="fine">
           {people.length
-            ? "Today, going by trip dates. Someone sharing only their country stands in the middle of it."
+            ? "Someone sharing only their country shows in the middle of it."
             : "Nobody is on a trip today, or sharing where they are."}
         </p>
       </section>
@@ -265,7 +264,7 @@ const nothing = () => {};
 const CHOICES: { key: keyof Sharing; column: string; label: string; hint: string }[] = [
   { key: "country", column: "share_country", label: "The country I'm in", hint: "Off, you're not on their map at all" },
   { key: "city", column: "share_city", label: "The city I'm in", hint: "When your trip names one" },
-  { key: "count", column: "share_count", label: "How many countries I've been to", hint: "Just the number" },
+  { key: "count", column: "share_count", label: "How many countries I've been to", hint: "" },
 ];
 
 /** What your friends get to see of you. Each tick saves by itself. */
@@ -313,7 +312,7 @@ function SharingChoices({
                 />
                 <span>
                   <b>{label}</b>
-                  <span>{moot ? "Needs your country shared" : hint}</span>
+                  {(moot || hint) && <span>{moot ? "Needs your country shared" : hint}</span>}
                 </span>
               </label>
             </li>
@@ -380,7 +379,6 @@ function Username({
           )}
         </form>
       )}
-      <p className="fine">Friends can add you with this instead of your email.</p>
     </section>
   );
 }

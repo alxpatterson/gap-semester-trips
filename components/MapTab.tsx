@@ -5,7 +5,7 @@ import { fmtDate, fmtRange, money, tripEnd } from "@/lib/logic";
 import { countryName, goalProgress, searchCountries, MARK_LABELS, MARKS, VISIT_LABELS, visitLabel, type CountryVisit, type VisitStatus } from "@/lib/places";
 import type { Booking, MarkKind, Trip } from "@/lib/types";
 import type { WorldMapProps } from "./WorldMap";
-import { StatusMark, TypeTile } from "./ui";
+import { Skeleton, StatusMark, TypeTile } from "./ui";
 
 /**
  * The Map tab: the world across the whole tab with every country a trip touches coloured in, a
@@ -103,10 +103,12 @@ export default function MapTab({
               <b>{loaded ? been.length : "–"}</b>
               <span>countries visited</span>
             </div>
-            <div className="stat">
-              <b>{loaded && progress ? `${progress.pct}%` : "–"}</b>
-              <span>{progress ? `of your ${progress.goal}` : "no goal set"}</span>
-            </div>
+            {progress && (
+              <div className="stat">
+                <b>{loaded ? `${progress.pct}%` : "–"}</b>
+                <span>of your {progress.goal}</span>
+              </div>
+            )}
             <div className="stat">
               <b>{loaded ? days : "–"}</b>
               <span>days away</span>
@@ -168,9 +170,9 @@ export default function MapTab({
 
       <aside className="panel rail">
         <h3>
-          Every country <span className="n">{loaded ? visits.length : ""}</span>
+          Countries <span className="n">{loaded ? visits.length : ""}</span>
         </h3>
-        {!loaded && <p className="empty">Loading your trips…</p>}
+        {!loaded && <Skeleton rows={5} />}
         {loaded && visits.length === 0 && (
           <p className="empty">
             <strong>Nothing on the map yet.</strong> Put a city or country in a trip&apos;s <strong>Where</strong> box and it&apos;ll appear
@@ -181,11 +183,11 @@ export default function MapTab({
           {visits.map((v) => (
             <li key={v.code}>
               <button className={`trip-item country-item v-${v.status} ${selected === v.code ? "on" : ""}`} onClick={() => openFromList(v.code)}>
-                <span className="sw" />
+                <span className={`sw v-${v.status}`} />
                 <span className="t">{v.name}</span>
-                <span className="pill">{visitLabel(v)}</span>
+                <span className="state">{visitLabel(v)}</span>
                 <span className="d">
-                  {v.trips.length} trip{v.trips.length > 1 ? "s" : ""}
+                  {v.trips.length ? `${v.trips.length} trip${v.trips.length > 1 ? "s" : ""}` : "No trips"}
                   {v.days > 0 && ` · ${v.days} day${v.days > 1 ? "s" : ""}`}
                   {v.first && ` · ${fmtRange(v.first, v.last)}`}
                 </span>
@@ -194,8 +196,7 @@ export default function MapTab({
           ))}
         </ul>
         <p className="fine map-note">
-          Countries come from what&apos;s in each trip&apos;s <strong>Where</strong> box. Tap one on the map to mark it{" "}
-          <strong>Been</strong>, <strong>Planned</strong> or <strong>Wish list</strong> without a trip.
+          Tap a country on the map to mark it <strong>Been</strong>, <strong>Planned</strong> or <strong>Wish list</strong> without a trip.
         </p>
       </aside>
 
@@ -210,7 +211,6 @@ export default function MapTab({
             {unplaced.map((t) => (
               <li key={t.id}>
                 <button className="trip-item" onClick={() => onTrip(t.id)}>
-                  <span className="sw" style={{ background: "var(--line)" }} />
                   <span className="t">{t.title}</span>
                   <span className="d">{t.place ? t.place : t.start_date ? fmtRange(t.start_date, t.end_date) : "No dates yet"}</span>
                 </button>
@@ -300,7 +300,7 @@ export function CountryPopup({
       <div className="wm-pop-head">
         <h3>{name}</h3>
         {visit && (
-          <span className={`pill country-pill v-${visit.status}`}>{visitLabel(visit)}</span>
+          <span className="state">{visitLabel(visit)}</span>
         )}
         <button className="x" aria-label="Close" onClick={onClose}>
           ×
@@ -338,10 +338,9 @@ export function CountryPopup({
               .sort((a, b) => (a.start_date || "9").localeCompare(b.start_date || "9"))
               .map((t) => (
                 <li key={t.id}>
-                  <button className={`trip-item k-trip ${tripEnd(t) && tripEnd(t)! < today ? "past" : ""}`} onClick={() => onTrip(t.id)}>
-                    <span className="sw" />
+                  <button className={`trip-item ${tripEnd(t) && tripEnd(t)! < today ? "past" : ""}`} onClick={() => onTrip(t.id)}>
                     <span className="t">{t.title}</span>
-                    <span className={`pill ${t.status}`}>{t.status}</span>
+                    <span className={`state ${t.status}`}>{t.status}</span>
                     <span className="d">
                       {sharedIn[t.id] && "Shared · "}
                       {t.start_date ? fmtRange(t.start_date, t.end_date) : "No dates yet"}
@@ -476,16 +475,13 @@ function GoalBar({ been, goal, canEdit, onGoal }: { been: number; goal: number |
     );
 
   if (!progress)
-    return (
+    return canEdit ? (
       <div className="goal-row">
-        <span className="fine">No goal yet — the bar fills up against a number you pick.</span>
-        {canEdit && (
-          <button className="btn small" onClick={() => setEditing(true)}>
-            Set a goal
-          </button>
-        )}
+        <button className="btn small" onClick={() => setEditing(true)}>
+          Set a countries goal
+        </button>
       </div>
-    );
+    ) : null;
 
   return (
     <div className="goal-row">
@@ -601,7 +597,7 @@ function CountrySearch({ visits, onPick }: { visits: CountryVisit[]; onPick: (co
                 <span className={`sw v-${v?.status ?? "none"}`} />
                 <span className="t">{h.name}</span>
                 {h.via && <span className="via">{h.via}</span>}
-                {v && <span className="pill">{visitLabel(v)}</span>}
+                {v && <span className="state">{visitLabel(v)}</span>}
               </li>
             );
           })}
