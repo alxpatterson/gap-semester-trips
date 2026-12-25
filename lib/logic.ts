@@ -54,6 +54,15 @@ export function returnTitle(title: string): string {
 
 /** The three booking columns of the Home sheet, in the order the planning spreadsheet used. */
 export type SheetColumn = "transport" | "stay" | "food";
+/**
+ * What the Home sheet still has to add: a save can get through in part, or lose its answer, so
+ * whatever the plan already holds under the same id is dropped rather than written twice.
+ */
+export const stillToAdd = <P extends { id: string }>(pending: P[], saved: { id: string }[]): P[] => {
+  const ids = new Set(saved.map((x) => x.id));
+  return pending.some((p) => ids.has(p.id)) ? pending.filter((p) => !ids.has(p.id)) : pending;
+};
+
 export const SHEET_COLUMNS: Record<SheetColumn, { label: string; types: BookingType[] }> = {
   transport: { label: "Transportation", types: JOURNEY_TYPES },
   stay: { label: "Accommodation", types: ["stay"] },
